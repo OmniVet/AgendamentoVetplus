@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda de Consultas</title>
+<meta name="claude:search" content="Demonstração da Agenda de Consultas, painel interno de clínica veterinária: atividades por sala, criação de eventos, bloqueio de horários, busca de tutores e pets (CRM), fila de pedidos de agenda própria, análises, usuários com perfis e registro de acessos. Dados fictícios, nada é salvo.">
+<style>
+/* Layout: barra superior, abas, uma área de trabalho por aba. Teal da agenda do cliente, alertas em âmbar e vermelho. */
+:root{--bg:#f2f6f5;--card:#fff;--ink:#14302d;--mut:#5a716e;--line:#d6e2e0;--ac:#0f766e;--acink:#fff;--soft:#e2f1ee;--warn:#9a4a07;--warnbg:#fff1d6;--bad:#b42318;--badbg:#fde4e1;--ok:#157347;--okbg:#dcf3e4;--blk:#e8e3f1;--blkink:#4b3d6b;--lunch:#eef1f1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1716;--card:#152321;--ink:#e5f1ef;--mut:#9bb6b1;--line:#2a413d;--ac:#4cc9bb;--acink:#06201d;--soft:#1c3531;--warn:#ffc27a;--warnbg:#3b2f12;--bad:#ff9a8f;--badbg:#401c18;--ok:#7fdca3;--okbg:#17321f;--blk:#2c2742;--blkink:#cfc2f2;--lunch:#1b2928}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1716;--card:#152321;--ink:#e5f1ef;--mut:#9bb6b1;--line:#2a413d;--ac:#4cc9bb;--acink:#06201d;--soft:#1c3531;--warn:#ffc27a;--warnbg:#3b2f12;--bad:#ff9a8f;--badbg:#401c18;--ok:#7fdca3;--okbg:#17321f;--blk:#2c2742;--blkink:#cfc2f2;--lunch:#1b2928}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+h1,h2,h3{margin:0;text-wrap:balance}h2{font-size:1.1rem}h3{font-size:1rem}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.demo{background:var(--warnbg);color:var(--warn);padding:8px 16px;font-size:.85rem}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{font-size:1.1rem}
+.who{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.who label{font-size:.85rem;color:var(--mut)}
+select,input,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+#app{display:grid;grid-template-columns:250px minmax(0,1fr) 270px;align-items:start}
+#left{padding:12px;border-left:1px solid var(--line);position:sticky;top:0;max-height:100vh;overflow:auto}
+#left h2{margin-bottom:8px}#left input{width:100%;box-sizing:border-box;margin-bottom:8px}
+#left .tl{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 10px;margin-bottom:6px;cursor:pointer}
+#left .tl:hover,#left .tl[aria-current=true]{border-color:var(--ac)}#left .tl b{display:block}#left .tl span{display:block;font-size:.85rem;color:var(--mut)}
+nav{display:flex;flex-direction:column;gap:6px;padding:12px;border-right:1px solid var(--line);position:sticky;top:0;max-height:100vh;overflow:auto}
+nav button{display:flex;gap:8px;align-items:center;justify-content:space-between;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:11px 14px;font-size:1rem;font-weight:600;cursor:pointer}
+nav button:hover{border-color:var(--ac)}
+nav button[aria-current=page]{background:var(--ac);color:var(--acink);border-color:var(--ac)}
+nav hr{border:0;border-top:1px solid var(--line);margin:6px 0;width:100%}
+nav .grp{font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:6px 2px 0}
+#mbtn,#bd{display:none}
+@media (max-width:900px){#app{grid-template-columns:minmax(0,1fr)}main{overflow-x:auto}#mbtn{display:inline-block}
+nav{position:fixed;left:0;top:0;bottom:0;width:270px;max-width:85vw;z-index:30;background:var(--card);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .2s;max-height:none}
+nav.open{transform:none;box-shadow:0 0 30px rgba(0,0,0,.35)}nav.open~#bd,#bd.show{display:block;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20}
+#left{border-left:0;border-top:1px solid var(--line);position:static;max-height:none}}
+nav .n{background:var(--bad);color:#fff;border-radius:99px;font-size:.75rem;padding:0 7px;min-width:20px;text-align:center}
+.spec{font-size:1.15rem;font-weight:700;color:var(--ac)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:8px 0}.facts div{background:var(--bg);border-radius:8px;padding:8px 10px;font-size:.9rem}.facts small{display:block;color:var(--mut);font-size:.75rem}
+main{padding:16px;max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+.grow{flex:1 1 200px}
+.btn{background:var(--card);border:1px solid var(--ac);color:var(--ac);border-radius:8px;padding:8px 12px;cursor:pointer}
+.btn.pri{background:var(--ac);color:var(--acink)}
+.btn.bad{border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mut{color:var(--mut);font-size:.9rem}
+.pill{display:inline-block;border-radius:99px;padding:1px 9px;font-size:.78rem;font-weight:600;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+.s-Confirmado{background:var(--soft);color:var(--ac);border-color:var(--ac)}.s-Compareceu{background:var(--okbg);color:var(--ok);border-color:var(--ok)}.s-Faltou{background:var(--badbg);color:var(--bad);border-color:var(--bad)}.s-Cancelado{color:var(--mut);text-decoration:line-through}
+.tag{display:inline-block;border-radius:4px;padding:0 6px;font-size:.72rem;font-weight:700;background:var(--badbg);color:var(--bad)}.tag.w{background:var(--warnbg);color:var(--warn)}
+.gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table.grid{border-collapse:collapse;width:100%;min-width:760px;table-layout:fixed}
+table.grid th{font-size:.82rem;padding:8px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0}
+table.grid th small{display:block;font-weight:400;color:var(--mut)}
+table.grid th.t{width:58px;text-align:right;color:var(--mut);font-weight:400;border:0;border-top:1px solid var(--line);position:static;vertical-align:top;font-variant-numeric:tabular-nums}
+td.cell{border-top:1px solid var(--line);border-left:1px solid var(--line);height:34px;padding:0;vertical-align:top}
+td.empty{cursor:pointer}td.empty:hover{background:var(--soft)}
+td.esc{background:var(--soft);font-size:.75rem;color:var(--ac);padding:2px 6px;font-weight:600}
+td.lunchc,tr.lunch th.t{background:var(--lunch)}
+td.blk{background:var(--blk);color:var(--blkink);font-size:.78rem;padding:2px 6px;background-image:repeating-linear-gradient(45deg,transparent 0 6px,rgba(0,0,0,.05) 6px 12px)}
+td.ap{padding:3px;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.ap button{width:100%;height:100%;text-align:left;border:0;border-left:4px solid var(--ac);background:var(--soft);border-radius:6px;padding:4px 6px;cursor:pointer;font-size:.8rem;line-height:1.3}
+.ap button.st-Compareceu{border-color:var(--ok);background:var(--okbg)}.ap button.st-Faltou{border-color:var(--bad);background:var(--badbg)}.ap button.st-Agendado{border-color:var(--mut);background:var(--card);outline:1px solid var(--line)}
+.ap b{display:block}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;background:var(--card)}
+.item.click{cursor:pointer}.item.click:hover{border-color:var(--ac)}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--soft);color:var(--ac);display:grid;place-items:center;font-weight:700;flex:none}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.field{display:flex;flex-direction:column;gap:3px;font-size:.88rem;flex:1 1 160px}
+.bar{display:grid;grid-template-columns:minmax(110px,1fr) 2fr 44px;gap:8px;align-items:center;font-size:.88rem;margin:5px 0}
+.bar i{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--ac);min-width:2px}
+.bar .tr{background:var(--soft);border-radius:0 4px 4px 0}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tile b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}
+table.t2{width:100%;border-collapse:collapse;font-size:.9rem}table.t2 th,table.t2 td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:10}
+.modal{background:var(--card);border-radius:14px;padding:18px;width:min(520px,100%);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.alert{border-left:4px solid var(--bad);background:var(--badbg);padding:8px 10px;border-radius:6px;font-size:.88rem}.alert.w{border-color:var(--warn);background:var(--warnbg)}
+.err{color:var(--bad);font-size:.88rem;min-height:1.2em}
+footer{padding:16px;text-align:center;font-size:.8rem;color:var(--mut)}footer a{color:var(--mut)}nav button.sec{font-weight:500;background:transparent}
+a.btn{text-decoration:none;display:inline-block}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:20;max-width:90%}
+@media (max-width:600px){main{padding:12px}}
+</style>
+</head>
+<body>
+<div class="demo">Demonstração para a equipe: dados fictícios, nada é salvo e não há login real. Na versão final, cada pessoa entra com e-mail e senha.</div>
+<header>
+<div class="row"><button id="mbtn" class="btn" onclick="S.menu=!S.menu;render()" aria-label="Abrir ou fechar o menu">☰ Menu</button><h1>Agenda de Consultas</h1></div>
+<div class="who"><label for="usr">Entrar como (demonstração)</label><select id="usr" onchange="setUser(this.value)"></select></div>
+</header>
+<div id="app">
+<nav id="nav" aria-label="Menu da agenda"></nav>
+<main id="view"></main>
+<aside id="left" aria-label="Tutores e pacientes"></aside>
+<div id="bd" onclick="S.menu=0;render()"></div>
+</div>
+<footer id="foot"></footer>
+<div id="modal"></div>
+<div id="toast" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>new Date(s+'T00:00');
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return iso(d)};
+const T=m=>pad(m/60|0)+':'+pad(m%60);
+const DOW=['dom','seg','ter','qua','qui','sex','sáb'],DOWL=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const fmt=s=>s.split('-').reverse().join('/');
+const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const dig=v=>String(v||'').replace(/\D/g,'');
+const TODAY=iso(new Date()),NOW=new Date().getHours()*60+new Date().getMinutes();
+const ROOMS=[{id:1,n:'Consultório 1',sub:'Dr. Hernani'},{id:2,n:'Consultório 2',sub:'Clínica e vacinação'},{id:3,n:'Consultório 3',sub:'Especialistas'},{id:4,n:'Consultório 4',sub:'Imagem'},{id:5,n:'Sala de coleta',sub:'Microchip e exames'}];
+const PLANS=['Pet Love','Dog Life','Plamev','Top Up','Pet Care'];
+const SV=[
+{id:'micro',n:'Microchipagem',room:5,dur:10},{id:'vac',n:'Protocolo vacinal',room:2,dur:30},{id:'clin',n:'Consulta clínica geral',room:2,dur:60,k:'clin'},{id:'ret',n:'Retorno clínico',room:2,dur:30,k:'clin'},
+{id:'perio',n:'Avaliação periodontal',room:1,dur:30},{id:'castra',n:'Avaliação para castração',room:1,dur:40},{id:'preop',n:'Consulta pré-operatória',room:1,dur:40},
+{id:'onco',n:'Consulta oncológica',room:1,dur:60,k:'esp'},{id:'geri',n:'Consulta geriátrica',room:1,dur:40,k:'esp'},{id:'reto',n:'Retorno oncológico',room:1,dur:30,k:'esp'},
+{id:'vol',n:'Especialista volante',room:3,dur:60,req:1},{id:'us',n:'Ultrassom',room:4,dur:30,req:1},{id:'rx',n:'Raio-X',room:4,dur:15,req:1}];
+const sv=id=>SV.find(x=>x.id===id);
+const ALLOWED={'Pet Love':['micro','vac','clin','ret','perio','castra','vol','us','rx'],'Dog Life':['onco','geri','clin','ret','preop','vac','vol','us','rx'],'Plamev':['onco','reto'],'Top Up':['clin','ret','perio','castra','vol','us','rx'],'Pet Care':['clin','ret','perio','castra','vol','us','rx']};
+/* regras de horário dos serviços (mesmas da agenda do cliente) */
+function rule(s){const wk=[1,2,3,4,5];
+ if(s.k==='esp')return{days:[2,4],wins:()=>[[480,720],[840,960]],step:60,last:1050};
+ if(s.k==='clin')return{days:wk,wins:()=>[[480,720],[840,1080]],step:30,last:s.id==='clin'?1020:1050};
+ return{days:[1,2,3,4,5,6],wins:d=>d===6?[[480,720]]:[[480,720],[840,1080]],step:30,last:1050}}
+function genSlots(s,date){const dow=pd(date).getDay(),R=rule(s),out=[];if(!R.days.includes(dow))return out;
+ R.wins(dow).forEach(([a,b])=>{for(let m=a;(b===1080?true:m+s.dur<=b)&&m<=R.last;m+=R.step)out.push(m)});return out}
+/* dados fictícios */
+const TUT=[
+[1,'Mariana Souza Lima','111.222.333-44','(85) 90000-0001','mariana@exemplo.com','Pet Love','Plano de saúde'],[2,'Roberto Alves Pinto','222.333.444-55','(85) 90000-0002','roberto@exemplo.com','Dog Life','Google'],
+[3,'Camila Ferreira Rocha','333.444.555-66','(85) 90000-0003','camila@exemplo.com','Plamev','Indicação'],[4,'João Pedro Martins','444.555.666-77','(85) 90000-0004','joao@exemplo.com','Top Up','Instagram'],
+[5,'Luciana Barros Dias','555.666.777-88','(85) 90000-0005','luciana@exemplo.com','Pet Care','Google'],[6,'Antônio Carlos Nogueira','666.777.888-99','(85) 90000-0006','antonio@exemplo.com','Pet Love','Indicação'],
+[7,'Fernanda Oliveira Costa','777.888.999-00','(85) 90000-0007','fernanda@exemplo.com','Dog Life','Plano de saúde'],[8,'Ricardo Menezes','888.999.000-11','(85) 90000-0008','ricardo@exemplo.com','Plamev','Google'],
+[9,'Patrícia Gomes Araújo','999.000.111-22','(85) 90000-0009','patricia@exemplo.com','Pet Love','Instagram'],[10,'Eduardo Silva Cunha','000.111.222-33','(85) 90000-0010','eduardo@exemplo.com','Top Up','Indicação']
+].map(a=>({id:a[0],nome:a[1],cpf:a[2],tel:a[3],email:a[4],plano:a[5],origem:a[6]}));
+const PETS=[
+[1,1,'Thor','Cão','Pit Bull',28,'Reativo ou não gosta de outros animais','5 anos'],[2,1,'Mel','Cão','Shih-tzu',6,'Dócil','3 anos'],[3,2,'Luna','Gato','SRD',4,'Arisco','2 anos'],[4,2,'Bob','Cão','Rottweiler',40,'Dócil','7 anos'],
+[5,3,'Nina','Gato','SRD',3.5,'Dócil','10 anos'],[6,4,'Pipoca','Cão','SRD',12,'Muito medroso','4 anos'],[7,5,'Zeca','Cão','Golden Retriever',32,'Dócil','9 anos'],[8,6,'Amora','Gato','Persa',4.2,'Reativo ou não gosta de outros animais','6 anos'],
+[9,7,'Fred','Cão','Poodle',5,'Dócil','11 anos'],[10,8,'Maya','Cão','Border Collie',18,'Dócil','8 anos'],[11,9,'Simba','Gato','SRD',5,'Dócil','1 ano'],[12,9,'Dora','Cão','Yorkshire',3,'Muito medroso','2 anos'],
+[13,10,'Pitu','Cão','SRD',9,'Arisco','5 anos'],[14,7,'Belinha','Cão','Labrador',29,'Dócil','12 anos']
+].map(a=>({id:a[0],tutor:a[1],nome:a[2],esp:a[3],raca:a[4],peso:a[5],temp:a[6],idade:a[7]}));
+const tut=id=>TUT.find(x=>x.id===id),pet=id=>PETS.find(x=>x.id===id);
+TUT.forEach(t=>t.pre=[3,8,10].includes(t.id));
+const RACAS=/\b(pit ?bull|pitbull|staff\w*|american bully|bully|rott?weiler|fila( brasileiro)?|dogo( argentino)?|cane corso|dober\w*)\b/;
+function alerts(p){const a=[];if(p.esp==='Cão'){const m=[];if(p.temp==='Arisco'||p.temp.startsWith('Reativo'))m.push('temperamento '+p.temp.split(' ')[0].toLowerCase());if(p.peso>10)m.push('mais de 10 kg');if(RACAS.test(norm(p.raca)))m.push('raça de porte e força');
+  if(m.length)a.push({t:'Focinheira obrigatória',w:0,d:m.join(', ')});else if(p.temp==='Muito medroso')a.push({t:'Focinheira recomendada',w:1,d:'medo pode levar à reação'})}
+ if(p.esp==='Gato'){a.push({t:'Caixa de transporte e mantinha',w:1,d:''});if(p.temp==='Arisco'||p.temp.startsWith('Reativo'))a.push({t:'Possível sedação',w:0,d:'se não for seguro, o atendimento não é feito'})}
+ return a}
+const USERS=[{id:'master',n:'Master (dono)',role:'master'},{id:'ger',n:'Gerente',role:'ger'},{id:'rec',n:'Recepcionista',role:'rec'},{id:'aux',n:'Auxiliar',role:'aux'},{id:'her',n:'Dr. Hernani Bezerra',role:'her'},{id:'vol1',n:'Ortopedista (volante)',role:'vol'},{id:'vol2',n:'Dermatologista (volante)',role:'vol'}];
+const ALL=[1,2,3,4,5];
+function perms(u){const lic=S.lic[u.id]!==false;
+ if(u.role==='master'||u.role==='ger')return{edit:ALL,view:ALL,crm:'full',users:1,stats:1,fila:ALL};
+ if(u.role==='rec'||u.role==='her')return{edit:ALL,view:ALL,crm:'full',fila:ALL};
+ if(u.role==='aux')return{edit:[2,5],view:ALL,crm:'masked',fila:[]};
+ if(!lic)return{locked:1,edit:[],view:[],fila:[]};
+ return{edit:[3,4],view:[3,4],crm:'own',fila:[3,4]}}
+let S={u:USERS[0],P:null,tab:'agenda',date:pd(TODAY).getDay()===0?addD(TODAY,1):TODAY,prev:'clin',q:'',tutor:null,pet:null,lic:{vol1:true,vol2:false},modal:null,err:'',sub:'geral',lq:'',mcat:'all',mq:'',sent:{},done:{}};
+let APPTS=[],BLOCKS=[],FILA=[],LOG=[],USR=USERS.map(u=>({...u,mail:u.id+'@clinica.exemplo',ult:'hoje'})),nid=1000;
+BLOCKS.push({id:1,date:addD(TODAY,2),room:3,start:480,end:1080,reason:'Especialista ausente'},{id:2,date:addD(TODAY,3),room:'all',start:840,end:960,reason:'Reunião da equipe',svc:'onco'});
+const SCHED=[{id:1,prof:'Dra. Monique',svc:'vol',spec:'Dermatologia',room:3,days:[1,5],start:840,end:1080,from:addD(TODAY,-40),to:addD(TODAY,120),dur:60},{id:2,prof:'Dr. Frederico',svc:'us',spec:'Ultrassom',room:4,days:[2],start:540,end:840,from:addD(TODAY,-40),to:addD(TODAY,120),dur:30}];
+const escOf=(d,room,m)=>SCHED.find(e=>e.room===room&&e.days.includes(pd(d).getDay())&&d>=e.from&&d<=e.to&&m>=e.start&&m<e.end);
+function escSlots(e,d){const o=[];if(!e.days.includes(pd(d).getDay())||d<e.from||d>e.to)return o;for(let m=e.start;m+e.dur<=e.end;m+=e.dur)o.push(m);return o}
+function offEsc(d,e){const sl=escSlots(e,d).filter(m=>free(d,e.room,m,e.dur,e.svc)&&(d!==TODAY||m>NOW));return[sl.find(m=>m<720),sl.find(m=>m>=720)].filter(x=>x!=null)}
+function free(date,room,start,dur,svcId,ign){const e=start+dur;
+ if(APPTS.some(a=>a.id!==ign&&a.date===date&&a.room===room&&a.status!=='Cancelado'&&start<a.start+a.dur&&a.start<e))return false;
+ return!BLOCKS.some(b=>b.date===date&&(b.room==='all'||b.room===room)&&(!b.svc||b.svc===svcId)&&start<b.end&&b.start<e)}
+function hash(s){let h=7;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h}
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+for(let off=-28;off<=7;off++){const date=addD(TODAY,off),dow=pd(date).getDay();if(!dow)continue;const r=rng(hash(date));
+ for(let i=0;i<14;i++){const p=PETS[Math.floor(r()*PETS.length)],plan=tut(p.tutor).plano,id=ALLOWED[plan][Math.floor(r()*ALLOWED[plan].length)],s=sv(id),e=s.req?SCHED.find(x=>x.svc===id):null,sl=s.req?(e?escSlots(e,date):[]):genSlots(s,date),du=e?e.dur:s.dur;if(!sl.length)continue;
+  const st=sl[Math.floor(r()*Math.min(sl.length,9))];if(!free(date,s.room,st,du,id))continue;
+  const x=r(),status=date<TODAY?(x<.72?'Compareceu':x<.84?'Faltou':'Cancelado'):(x<.5?'Confirmado':'Agendado');
+  APPTS.push({id:nid++,date,room:s.room,start:st,dur:du,svc:id,pet:p.id,tutor:p.tutor,plan,status,prof:e?e.prof:undefined})}}
+FILA=[{id:1,pet:2,svc:'vol',det:'Dermatologia',opts:[[addD(TODAY,1),'Manhã'],[addD(TODAY,3),'Tarde']],any:0,quando:'há 2 horas'},
+{id:2,pet:4,svc:'us',det:'Abdômen, Tórax',opts:[],any:1,quando:'há 5 horas'},{id:3,pet:7,svc:'vol',det:'Ortopedia',opts:[[addD(TODAY,2),'Qualquer horário'],[addD(TODAY,4),'Manhã']],any:0,quando:'ontem'},
+{id:4,pet:10,svc:'rx',det:'',opts:[[addD(TODAY,1),'Tarde']],any:0,quando:'ontem'}];
+LOG=[{t:'hoje 07:58',u:'Recepcionista',a:'Remarcou um atendimento'},{t:'ontem 17:12',u:'Gerente',a:'Criou um bloqueio no Consultório 3'},{t:'ontem 15:40',u:'Auxiliar',a:'Consultou a ficha de um tutor'}];
+const log=a=>LOG.unshift({t:'agora',u:S.u.n,a});
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
+function setUser(id){S.u=USERS.find(u=>u.id===id);S.P=perms(S.u);S.tab='agenda';S.tutor=S.pet=null;S.modal=null;render()}
+const filaN=()=>FILA.filter(f=>S.P.fila.includes(sv(f.svc).room)).length;
+const preN=()=>TUT.filter(t=>t.pre).length;
+function tabs(){const P=S.P,t=[['agenda','Atividades'],['novo','Criar evento'],['fila','Pedido de sala']];if(P.stats)t.push(['stats','Análise da agenda de consultas']);if(P.crm==='full'||P.crm==='masked')t.push(['pre','Pré-cadastro']);if(P.users)t.push(['users','Usuários',1]);return t}
+function render(){S.P=S.P||perms(S.u);
+ $('#usr').innerHTML=USERS.map(u=>`<option value="${u.id}" ${u.id===S.u.id?'selected':''}>${esc(u.n)}</option>`).join('');
+ $('#nav').innerHTML=S.P.locked?'':navHtml();$('#nav').className=S.menu?'open':'';$('#bd').className=S.menu?'show':'';$('#left').innerHTML=S.P.locked||!S.P.crm?'':leftHtml();$('#left').style.display=S.P.locked||!S.P.crm?'none':'';
+ $('#foot').innerHTML=S.u.role==='master'&&!S.P.locked?'<a href="#" onclick="S.tab=\'log\';render();return false">Segurança</a>':'';
+ const v=S.P.locked?`<div class="card"><h2>Licença inativa</h2><p>O acesso de ${esc(S.u.n)} à agenda está desligado. Peça ao gerente ou ao master para ativar a licença em Usuários.</p></div>`:({agenda:vAtiv,novo:vNovo,pre:vPre,fila:vFila,crm:vCrm,stats:vStats,users:vUsers,log:vLog})[S.tab]();
+ $('#view').innerHTML=v;$('#modal').innerHTML=S.modal?S.modal():'';
+ const q=$('#q');if(q&&document.activeElement!==q&&S.keepQ){q.focus();q.setSelectionRange(q.value.length,q.value.length)}S.keepQ=0}
+/* AGENDA */
+function offered(date,s){const sl=genSlots(s,date).filter(m=>free(date,s.room,m,s.dur,s.id)&&(date!==TODAY||m>NOW));return[sl.find(m=>m<720),sl.find(m=>m>=840)].filter(x=>x!=null)}
+function apptCell(a,n){const p=pet(a.pet),al=alerts(p);return`<td class="ap" rowspan="${n}"><button class="st-${a.status}" onclick="openAppt(${a.id})"><b>${T(a.start)} ${esc(sv(a.svc).n)}</b>${esc(p.nome)} · ${esc(a.plan)}${al.some(x=>!x.w)?' <span class="tag">FOCINHEIRA</span>':''}${a.status==='Agendado'?'':' <span class="pill s-'+a.status+'">'+a.status+'</span>'}</button></td>`}
+function vAgenda(){const P=S.P,d=S.date,dow=pd(d).getDay(),rooms=ROOMS.filter(r=>P.view.includes(r.id));
+ const day=APPTS.filter(a=>a.date===d&&a.status!=='Cancelado'&&P.view.includes(a.room)),canc=APPTS.filter(a=>a.date===d&&a.status==='Cancelado'&&P.view.includes(a.room)).length;
+ const sb=BLOCKS.filter(b=>b.date===d&&b.svc);
+ let h=`<div class="card row between"><div class="row"><button class="btn" onclick="S.date=addD(S.date,-1);render()" aria-label="Dia anterior">←</button><input type="date" id="dt" value="${d}" onchange="S.date=this.value||S.date;render()" aria-label="Data"><button class="btn" onclick="S.date=addD(S.date,1);render()" aria-label="Próximo dia">→</button><button class="btn" onclick="S.date='${TODAY}';render()">Hoje</button></div><div><b>${DOWL[dow]}, ${fmt(d)}</b><div class="mut">${day.length} atendimentos${canc?' · '+canc+' cancelados':''}</div></div></div>`;
+ if(S.u.role==='vol')h+=`<div class="card row between"><span>Você só vê e agenda no Consultório 3 e no Consultório 4.</span><button class="btn" onclick="toast('Na versão final, aqui você copia o link para o cliente marcar com você.')">Copiar link de agendamento</button></div>`;
+ if(sb.length)h+=`<div class="alert w">Bloqueios por serviço neste dia: ${sb.map(b=>esc(sv(b.svc).n)+' ('+T(b.start)+' às '+T(b.end)+', '+esc(b.reason)+')').join('; ')}</div>`;
+ if(!dow)return h+'<div class="card">Domingo: a clínica não atende.</div>';
+ const skip={};h+='<div class="gridwrap"><table class="grid"><thead><tr><th></th>'+rooms.map(r=>`<th>${r.n}<small>${r.sub}</small></th>`).join('')+'</tr></thead><tbody>';
+ for(let m=480;m<1080;m+=30){const lu=m>=720&&m<840;h+=`<tr class="${lu?'lunch':''}"><th class="t">${T(m)}</th>`;
+  rooms.forEach(r=>{if(skip[r.id+'_'+m])return;const a=day.find(x=>x.room===r.id&&x.start===m);
+   if(a){const n=Math.ceil(a.dur/30);for(let i=1;i<n;i++)skip[r.id+'_'+(m+30*i)]=1;h+=apptCell(a,n);return}
+   const b=BLOCKS.find(x=>x.date===d&&!x.svc&&(x.room==='all'||x.room===r.id)&&m<x.end&&x.start<m+30);
+   if(b){h+=`<td class="cell blk">${m===Math.max(b.start,480)||m===Math.floor(b.start/30)*30?(({sala:'Sala',feriado:'Feriado'})[b.kind]||'Bloqueado')+': '+esc(b.reason):''}</td>`;return}
+   const E=escOf(d,r.id,m);
+   if(E){const lab=m===Math.floor(E.start/30)*30?esc(E.prof)+' · '+esc(E.spec):'';h+=P.edit.includes(r.id)?`<td class="cell empty esc" onclick="openNew(${r.id},${m})" title="Horário de ${esc(E.prof)}">${lab}</td>`:`<td class="cell esc">${lab}</td>`;return}
+   if(lu){h+='<td class="cell lunchc"></td>';return}
+   h+=P.edit.includes(r.id)?`<td class="cell empty" onclick="openNew(${r.id},${m})" title="Novo agendamento às ${T(m)}"></td>`:'<td class="cell"></td>'});h+='</tr>'}
+ h+='</tbody></table></div>';
+ const isE=String(S.prev).startsWith('e'),E=isE?SCHED.find(x=>'e'+x.id===S.prev):null,ps=isE?null:sv(S.prev),of=isE?(E?offEsc(d,E):[]):offered(d,ps);
+ h+=`<div class="card"><div class="row between"><h3>O que o cliente vê neste dia</h3><select id="pv" onchange="S.prev=this.value;render()" aria-label="Serviço ou profissional">${SV.filter(x=>!x.req).map(x=>`<option value="${x.id}" ${x.id===S.prev?'selected':''}>${x.n}</option>`).join('')}${SCHED.map(e=>`<option value="e${e.id}" ${'e'+e.id===S.prev?'selected':''}>${esc(e.prof)} · ${esc(e.spec)}</option>`).join('')}</select></div><p class="mut">${isE?'Neste dia o cliente marca direto nos horários do profissional.':'A agenda do cliente mostra só o primeiro horário livre da manhã e da tarde. Ao marcar, o seguinte é liberado.'}</p><div class="row">${of.length?of.map(m=>`<span class="pill s-Confirmado">${T(m)}</span>`).join(''):`<span class="mut">${isE?'O profissional não atende neste dia: o cliente entra em contato com a clínica para tentar outro horário.':'Nenhum horário liberado para este serviço neste dia.'}</span>`}</div></div>`;
+ return h}
+function petOptions(sel){return PETS.filter(p=>S.P.crm!=='own'||true).map(p=>`<option value="${p.id}" ${p.id==sel?'selected':''}>${esc(p.nome)} · ${esc(tut(p.tutor).nome)}</option>`).join('')}
+function openNew(room,m){S.err='';S.modal=()=>`<div class="overlay" onclick="if(event.target===this)closeM()"><div class="modal" role="dialog" aria-label="Novo agendamento"><h2>Novo agendamento · ${ROOMS[room-1].n}, ${T(m)}</h2>
+ <label class="field">Paciente<select id="np">${petOptions()}</select></label>
+ <label class="field">Serviço<select id="ns">${SV.filter(x=>x.room===room).map(x=>`<option value="${x.id}">${x.n} (${x.dur} min)</option>`).join('')}</select></label>
+ <label class="field">Motivo do bloqueio, se for bloquear<input id="nb" placeholder="Opcional"></label><div class="err" id="e">${esc(S.err)}</div>
+ <div class="row"><button class="btn pri" onclick="saveNew(${room},${m})">Agendar</button><button class="btn" onclick="saveBlockCell(${room},${m})">Bloquear este horário</button><button class="btn" onclick="closeM()">Fechar</button></div></div></div>`;render()}
+function closeM(){S.modal=null;render()}
+function saveNew(room,m){const s=sv($('#ns').value),p=pet(+$('#np').value),E=escOf(S.date,room,m),du=E&&E.svc===s.id?E.dur:s.dur;
+ if(!E&&(m+du>1080||(m<840&&m+du>720)))return $('#e').textContent='Este serviço não cabe nesse horário (almoço ou fim do expediente).';
+ if(!free(S.date,room,m,du,s.id))return $('#e').textContent='Esse horário está ocupado ou bloqueado nesta sala.';
+ APPTS.push({id:nid++,date:S.date,room,start:m,dur:du,svc:s.id,pet:p.id,tutor:p.tutor,plan:tut(p.tutor).plano,status:'Agendado',prof:E&&E.svc===s.id?E.prof:undefined});log('Agendou '+s.n+' para '+p.nome);S.modal=null;render();toast('Agendamento criado (demonstração).')}
+function saveBlockCell(room,m){BLOCKS.push({id:nid++,date:S.date,room,start:m,end:m+30,reason:$('#nb').value.trim()||'Bloqueio manual'});log('Bloqueou '+ROOMS[room-1].n+' às '+T(m));S.modal=null;render()}
+function openAppt(id){const a=APPTS.find(x=>x.id===id),p=pet(a.pet),t=tut(a.tutor),can=S.P.edit.includes(a.room);S.err='';
+ S.modal=()=>`<div class="overlay" onclick="if(event.target===this)closeM()"><div class="modal" role="dialog" aria-label="Atendimento"><h2>${esc(sv(a.svc).n)}</h2>
+ <div>${fmt(a.date)}, ${T(a.start)} às ${T(a.start+a.dur)} · ${ROOMS[a.room-1].n}${a.prof?'<br>Profissional: '+esc(a.prof):''}<br><b>${esc(p.nome)}</b> (${esc(p.esp)}, ${esc(p.raca)}, ${p.peso} kg) · Tutor: ${esc(t.nome)} · ${esc(a.plan)}</div>
+ ${alerts(p).map(x=>`<div class="alert ${x.w?'w':''}"><b>${x.t}</b>${x.d?': '+x.d:''}</div>`).join('')}
+ <div><span class="pill s-${a.status}">${a.status}</span></div>
+ ${can?`<div class="row">${['Confirmado','Compareceu','Faltou','Cancelado'].map(s=>`<button class="btn ${s==='Cancelado'||s==='Faltou'?'bad':''}" onclick="setSt(${a.id},'${s}')">${s}</button>`).join('')}</div>
+ <div class="row"><label class="field">Remarcar para<input type="date" id="rd" value="${a.date}"></label><label class="field">Horário<input type="time" id="rt" step="1800" value="${T(a.start)}"></label></div><div class="err" id="e"></div><button class="btn pri" onclick="resched(${a.id})">Remarcar</button>`:'<p class="mut">Você pode ver este atendimento, mas não alterar.</p>'}
+ <button class="btn" onclick="closeM()">Fechar</button></div></div>`;render()}
+function setSt(id,s){const a=APPTS.find(x=>x.id===id);a.status=s;log('Marcou '+s+': '+pet(a.pet).nome);S.modal=null;render();toast('Situação atualizada.')}
+function resched(id){const a=APPTS.find(x=>x.id===id),d=$('#rd').value,[h,m]=($('#rt').value||'00:00').split(':').map(Number),st=h*60+m,s=sv(a.svc);
+ if(!d||(!escOf(d,a.room,st)&&(st<480||st+s.dur>1080||(st<840&&st+s.dur>720))))return $('#e').textContent='Horário fora do expediente ou no almoço.';
+ if(!free(d,a.room,st,a.dur,a.svc,a.id))return $('#e').textContent='Esse horário está ocupado ou bloqueado.';
+ a.date=d;a.start=st;a.status='Agendado';log('Remarcou '+pet(a.pet).nome+' para '+fmt(d)+' '+T(st));S.date=d;S.modal=null;render();toast('Remarcado.')}
+/* FILA */
+const PROF={Dermatologia:'Dermatologista',Oftalmologia:'Oftalmologista',Nutrologia:'Nutrologista',Endocrinologia:'Endocrinologista',Ortopedia:'Ortopedista'};
+function filaTitle(f){const s=sv(f.svc);return f.svc==='vol'?(PROF[f.det]||f.det||'Especialista')+' (especialista volante)':s.n+(f.det?': '+f.det:'')}
+function filaText(f){const p=pet(f.pet),t=tut(p.tutor),m=mask(t,S.P.crm==='full');return['Atendimento: '+filaTitle(f),'Paciente: '+p.nome+', '+p.esp+', '+p.raca+', '+p.peso+' kg, '+p.idade+', temperamento: '+p.temp,'Tutor: '+t.nome+' · '+m.tel,'Plano: '+t.plano,'Disponibilidade: '+(f.any?'qualquer dia e horário dentro do atendimento da clínica':f.opts.map(o=>fmt(o[0])+' ('+DOW[pd(o[0]).getDay()]+') '+o[1]).join('; '))].join('\n')}
+function copyFila(id){const f=FILA.find(x=>x.id===id),tx=filaText(f);
+ const show=()=>{S.modal=()=>`<div class="overlay" onclick="if(event.target===this)closeM()"><div class="modal"><h2>Dados para o especialista</h2><textarea rows="8" readonly onfocus="this.select()">${esc(tx)}</textarea><button class="btn" onclick="closeM()">Fechar</button></div></div>`;render()};
+ try{navigator.clipboard.writeText(tx).then(()=>toast('Dados copiados. Cole na mensagem ao especialista.'),show)}catch(e){show()}}
+function vFila(){const P=S.P,list=FILA.filter(f=>P.fila.includes(sv(f.svc).room));
+ return`<div class="card"><h2>Pedidos de sala</h2><p class="mut">Especialista volante, ultrassom e raio-X: o cliente informa as disponibilidades, a clínica combina com o profissional e registra aqui a confirmação.</p></div><div class="list">`+(list.length?list.map(f=>{const p=pet(f.pet),t=tut(p.tutor),m=mask(t,P.crm==='full'),al=alerts(p);
+  return`<div class="card"><div class="spec">${esc(filaTitle(f))}</div><div class="mut">Pedido ${f.quando}</div>
+  <div class="facts"><div><small>Paciente</small><b>${esc(p.nome)}</b> · ${esc(p.esp)}, ${esc(p.raca)}</div><div><small>Peso e idade</small>${p.peso} kg · ${esc(p.idade)}</div><div><small>Temperamento</small>${esc(p.temp)}</div><div><small>Tutor</small>${esc(t.nome)}<br>${esc(m.tel)}</div><div><small>Plano</small>${esc(t.plano)}</div></div>
+  ${al.map(x=>`<div class="alert ${x.w?'w':''}"><b>${x.t}</b>${x.d?': '+x.d:''}</div>`).join('')}
+  <p><b>Disponibilidade do cliente:</b><br>${f.any?'Qualquer dia e horário dentro do atendimento da clínica.':f.opts.map(o=>fmt(o[0])+' ('+DOW[pd(o[0]).getDay()]+') · '+o[1]).join('<br>')}</p>
+  <div class="row"><button class="btn" onclick="copyFila(${f.id})">Copiar dados para o especialista</button></div>
+  <div class="row"><label class="field">Profissional<input id="fp${f.id}" placeholder="Nome do ${esc((PROF[f.det]||'profissional').toLowerCase())}"></label><label class="field">Data<input type="date" id="fd${f.id}" value="${f.opts[0]?f.opts[0][0]:addD(TODAY,1)}"></label><label class="field">Horário<input type="time" id="ft${f.id}" step="1800" value="09:00"></label><button class="btn pri" onclick="confFila(${f.id})">Registrar confirmação</button></div><div class="err" id="fe${f.id}"></div></div>`}).join(''):'<div class="card mut">Nenhum pedido na fila para as suas salas.</div>')+'</div>'}
+function confFila(id){const f=FILA.find(x=>x.id===id),s=sv(f.svc),d=$('#fd'+id).value,[h,m]=($('#ft'+id).value||'00:00').split(':').map(Number),st=h*60+m,p=pet(f.pet);
+ if(!d||pd(d).getDay()===0||(!escOf(d,s.room,st)&&(st<480||st+s.dur>1080||(st<840&&st+s.dur>720))))return $('#fe'+id).textContent='Informe um dia útil e um horário dentro do expediente.';
+ if(!free(d,s.room,st,s.dur,s.id))return $('#fe'+id).textContent='Esse horário está ocupado ou bloqueado na sala.';
+ APPTS.push({id:nid++,date:d,room:s.room,start:st,dur:s.dur,svc:s.id,pet:p.id,tutor:p.tutor,plan:tut(p.tutor).plano,status:'Confirmado',prof:($('#fp'+id).value||'').trim()});FILA=FILA.filter(x=>x.id!==id);log('Confirmou '+s.n+' para '+p.nome);render();toast('Confirmado e colocado na agenda.')}
+/* CRM */
+const mask=(t,full)=>full?{cpf:t.cpf,tel:t.tel,email:t.email}:{cpf:'***.***.***-'+t.cpf.slice(-2),tel:'(85) *****-'+t.tel.slice(-4),email:'oculto'};
+function visibleTut(){const own=S.P.crm==='own';return TUT.filter(t=>!own||APPTS.some(a=>a.tutor===t.id&&S.P.view.includes(a.room)))}
+function search(q){const n=norm(q).trim(),d=dig(q);if(!n)return visibleTut();
+ return visibleTut().filter(t=>norm(t.nome).includes(n)||(d.length>=3&&(dig(t.cpf).includes(d)||dig(t.tel).includes(d)))||PETS.some(p=>p.tutor===t.id&&(norm(p.nome).includes(n)||norm(p.raca).includes(n))))}
+function resultsHtml(){const r=search(S.q);return r.length?r.map(t=>`<div class="item click" tabindex="0" onclick="openTut(${t.id})" onkeydown="if(event.key==='Enter')openTut(${t.id})"><div class="row"><div class="avatar">${esc(t.nome[0])}</div><div><b>${esc(t.nome)}</b><div class="mut">${PETS.filter(p=>p.tutor===t.id).map(p=>esc(p.nome)).join(', ')}</div></div></div><span class="row">${t.pre?'<span class="pill">Pré-cadastro</span>':''}<span class="pill">${esc(t.plano)}</span></span></div>`).join(''):'<div class="mut">Nada encontrado. Tente o nome do tutor, o nome do pet, o CPF ou o telefone.</div>'}
+function onQ(v){S.q=v;$('#res').innerHTML=resultsHtml()}
+function openTut(id){S.tutor=id;S.pet=null;log('Consultou a ficha de '+tut(id).nome);render()}
+function vCrm(){const full=S.P.crm==='full';let h=`<div class="card"><div class="row between"><h2>Lista de tutores e pacientes</h2>${S.P.crm==='full'?'<button class="btn pri" onclick="openNewTut()">Novo tutor</button>':''}</div><p class="mut">Todos os tutores e pacientes ficam no mesmo cadastro. Um tutor pode ter vários pacientes vinculados.</p>${S.P.crm==='own'?'<p class="mut">Você vê só os pacientes atendidos nas suas salas, com dados de contato ocultos.</p>':S.P.crm==='masked'?'<p class="mut">CPF e telefone aparecem parcialmente para o seu perfil.</p>':''}<label class="field">Buscar por nome do tutor, nome do pet, CPF ou telefone<input id="q" type="search" value="${esc(S.q)}" oninput="onQ(this.value)" placeholder="Ex.: Thor, 111.222, 90000-0002"></label></div>`;
+ if(S.tutor){const t=tut(S.tutor),m=mask(t,full),ps=PETS.filter(p=>p.tutor===t.id);
+  h+=`<div class="cols"><div class="card list"><div class="row between"><h3>${esc(t.nome)}</h3><span class="row">${full?`<button class="btn" onclick="openNewPet(${t.id})">Vincular novo paciente</button>`:''}<button class="btn" onclick="S.tutor=null;S.pet=null;render()">Fechar ficha</button></span></div><div class="mut">CPF ${esc(m.cpf)}<br>Telefone ${esc(m.tel)}<br>E-mail ${esc(m.email)}<br>Plano ${esc(t.plano)} · Conheceu a clínica por: ${esc(t.origem)}</div><h3>Pacientes</h3>${ps.map(p=>`<div class="item click" tabindex="0" onclick="S.pet=${p.id};render()" onkeydown="if(event.key==='Enter'){S.pet=${p.id};render()}"><div class="row"><div class="avatar">${esc(p.nome[0])}</div><div><b>${esc(p.nome)}</b><div class="mut">${esc(p.esp)} · ${esc(p.raca)} · ${p.peso} kg</div></div></div>${alerts(p).some(x=>!x.w)?'<span class="tag">ATENÇÃO</span>':''}</div>`).join('')}</div>`;
+  if(S.pet){const p=pet(S.pet),hist=APPTS.filter(a=>a.pet===p.id&&S.P.view.includes(a.room)).sort((a,b)=>b.date.localeCompare(a.date)||b.start-a.start);
+   h+=`<div class="card list"><h3>Ficha de ${esc(p.nome)}</h3><div class="mut">${esc(p.esp)} · ${esc(p.raca)} · ${p.peso} kg · ${esc(p.idade)}<br>Temperamento: ${esc(p.temp)}</div>${alerts(p).map(x=>`<div class="alert ${x.w?'w':''}"><b>${x.t}</b>${x.d?': '+x.d:''}</div>`).join('')}<h3>Histórico</h3><div style="overflow-x:auto"><table class="t2"><thead><tr><th>Data</th><th>Serviço</th><th>Sala</th><th>Situação</th></tr></thead><tbody>${hist.slice(0,12).map(a=>`<tr><td>${fmt(a.date)} ${T(a.start)}</td><td>${esc(sv(a.svc).n)}</td><td>${a.room}</td><td><span class="pill s-${a.status}">${a.status}</span></td></tr>`).join('')||'<tr><td colspan="4" class="mut">Sem atendimentos.</td></tr>'}</tbody></table></div></div>`}
+  h+='</div>'}
+ h+=`<div class="list" id="res">${resultsHtml()}</div>`;S.keepQ=1;return h}
+/* CRIAR EVENTO E PRÉ-CADASTRO */
+function blocksList(){const P=S.P,list=BLOCKS.filter(b=>b.date>=TODAY&&(b.room==='all'?P.edit.length===5:P.edit.includes(b.room))).sort((a,b)=>a.date.localeCompare(b.date));
+ return`<h3>Eventos que bloqueiam a agenda</h3><div class="list">${list.map(b=>`<div class="item"><div><b>${fmt(b.date)} · ${T(b.start)} às ${T(b.end)}</b><div class="mut">${({sala:'Sala reservada',feriado:'Feriado'})[b.kind]||'Bloqueio'} · ${b.room==='all'?'Todas as salas':ROOMS[b.room-1].n}${b.svc?' · só '+esc(sv(b.svc).n):''} · ${esc(b.reason)}</div></div><button class="btn bad" onclick="delBlock(${b.id})">Liberar</button></div>`).join('')||'<div class="mut">Nenhum evento futuro.</div>'}</div>`}
+const hm=x=>{const[h,m]=($(x).value||'0:0').split(':').map(Number);return h*60+m};
+function vNovo(){const P=S.P,ev=S.ev||'atend',rs=ROOMS.filter(r=>P.edit.includes(r.id));
+ const seg=[['atend','Atendimento para alguém'],['sala','Sala'],['bloq','Bloquear evento'],['feriado','Feriado'],['escala','Horário de profissional']].map(([k,n])=>`<button class="btn ${ev===k?'pri':''}" onclick="S.ev='${k}';render()">${n}</button>`).join('');
+ const roomSel=`<label class="field">Sala<select id="bs">${P.edit.length===5&&ev==='bloq'?'<option value="all">Todas as salas</option>':''}${rs.map(r=>`<option value="${r.id}">${r.n}</option>`).join('')}</select></label>`;
+ const dt=`<label class="field">Data<input type="date" id="bd" value="${S.date}"></label>`;
+ const tm=`<label class="field">De<input type="time" id="b1" step="1800" value="08:00"></label><label class="field">Até<input type="time" id="b2" step="1800" value="18:00"></label>`;
+ let f='';
+ if(ev==='atend')f=`<p class="mut">Marca um atendimento na sala do serviço escolhido.</p><div class="row"><label class="field">Paciente<select id="ep">${petOptions()}</select></label><label class="field">Serviço<select id="es">${SV.filter(x=>P.edit.includes(x.room)).map(x=>`<option value="${x.id}">${x.n} · ${ROOMS[x.room-1].n} · ${x.dur} min</option>`).join('')}</select></label><label class="field">Data<input type="date" id="ed" value="${S.date}"></label><label class="field">Horário<input type="time" id="et" step="1800" value="09:00"></label></div><div class="err" id="ee"></div><button class="btn pri" onclick="saveEvAtend()">Criar atendimento</button>`;
+ if(ev==='sala')f=`<p class="mut">Reserva uma sala para outra atividade (cirurgia, procedimento, reunião). Ela fica ocupada na agenda e some para o cliente.</p><div class="row">${roomSel}${dt}${tm}<label class="field grow">Descrição<input id="br" placeholder="Ex.: Cirurgia, reunião, limpeza da sala"></label></div><div class="err" id="be"></div><button class="btn pri" onclick="saveEvSala()">Reservar sala</button>`;
+ if(ev==='bloq')f=`<p class="mut">Bloqueia horários para uma sala, para todas ou só para um serviço.</p><div class="row">${roomSel}<label class="field">Serviço<select id="bv"><option value="">Todos os serviços</option>${SV.map(x=>`<option value="${x.id}">${x.n}</option>`).join('')}</select></label>${dt}${tm}<label class="field grow">Motivo<input id="br" placeholder="Férias, congresso, manutenção..."></label></div><div class="err" id="be"></div><button class="btn pri" onclick="addBlock()">Bloquear</button>`;
+ if(ev==='feriado')f=P.edit.length<5?'<div class="alert w">O seu perfil não cria feriados. Peça ao gerente.</div>':`<p class="mut">Bloqueia todas as salas, o dia todo ou a partir de um horário.</p><div class="row">${dt}<label class="field">Bloquear<select id="fm"><option value="dia">O dia todo</option><option value="apos">A partir de um horário</option></select></label><label class="field">A partir de<input type="time" id="b1" step="1800" value="14:00"></label><label class="field grow">Nome do feriado<input id="br" placeholder="Ex.: Natal"></label></div><div class="err" id="be"></div><button class="btn pri" onclick="saveFeriado()">Criar feriado</button>`;
+ if(ev==='escala')f=escForm();
+ return`<div class="card"><h2>Criar evento</h2><div class="row">${seg}</div></div><div class="card">${f}</div><div class="card">${ev==='escala'?escList():blocksList()}</div>`}
+const SPECS=['Dermatologia','Oftalmologia','Nutrologia','Endocrinologia','Ortopedia'];
+function escForm(){const P=S.P,vs=SV.filter(x=>x.req&&P.edit.includes(x.room));
+ if(!vs.length)return'<div class="alert w">O seu perfil não cria horários de profissionais.</div>';
+ return`<p class="mut">Deixa horários de um profissional já reservados na sala, repetindo toda semana durante alguns meses. O cliente passa a marcar direto nesses horários. Em outros dias, ele entra em contato com a clínica.</p>
+ <div class="row"><label class="field">Profissional<input id="sp" placeholder="Ex.: Dra. Monique"></label><label class="field">Serviço<select id="ss" onchange="$('#sd').value=sv(this.value).dur">${vs.map(x=>`<option value="${x.id}">${x.n} · ${ROOMS[x.room-1].n}</option>`).join('')}</select></label><label class="field">Especialidade (volante)<select id="sx">${SPECS.map(x=>`<option>${x}</option>`).join('')}</select></label></div>
+ <div class="row" role="group" aria-label="Dias da semana">${[1,2,3,4,5,6].map(d=>`<label class="row"><input type="checkbox" id="dw${d}"> ${DOW[d]}</label>`).join('')}</div>
+ <div class="row"><label class="field">De<input type="time" id="s1" step="1800" value="14:00"></label><label class="field">Até<input type="time" id="s2" step="1800" value="18:00"></label><label class="field">Duração de cada atendimento (min)<input type="number" id="sd" min="5" step="5" value="${vs[0].dur}"></label><label class="field">Começa em<input type="date" id="sf" value="${TODAY}"></label><label class="field">Repetir por<select id="sm"><option value="1">1 mês</option><option value="2">2 meses</option><option value="3">3 meses</option><option value="4" selected>4 meses</option><option value="6">6 meses</option><option value="12">12 meses</option></select></label></div><div class="err" id="be"></div><button class="btn pri" onclick="saveEsc()">Criar horários do profissional</button>`}
+function saveEsc(){const sv0=sv($('#ss').value),days=[1,2,3,4,5,6].filter(d=>$('#dw'+d).checked),prof=$('#sp').value.trim(),from=$('#sf').value,st=hm('#s1'),en=hm('#s2'),du=+$('#sd').value;
+ if(!prof||!days.length||!from||en<=st||!(du>0)||st+du>en)return $('#be').textContent='Informe o profissional, ao menos um dia, um horário válido e a duração.';
+ SCHED.push({id:nid++,prof,svc:sv0.id,spec:sv0.id==='vol'?$('#sx').value:sv0.n,room:sv0.room,days,start:st,end:en,from,to:addD(from,+$('#sm').value*30),dur:du});log('Criou horários de '+prof);render();toast('Horários criados. Aparecem na agenda e para o cliente.')}
+function delEsc(id){SCHED.splice(SCHED.findIndex(e=>e.id===id),1);log('Removeu horários de um profissional');render()}
+function escList(){const P=S.P;return`<h3>Horários de profissionais</h3><div class="list">${SCHED.filter(e=>P.edit.includes(e.room)).map(e=>`<div class="item"><div><b>${esc(e.prof)} · ${esc(e.spec)}</b><div class="mut">${e.days.map(d=>DOW[d]).join(', ')} · ${T(e.start)} às ${T(e.end)} · ${e.dur} min cada · ${ROOMS[e.room-1].n} · de ${fmt(e.from)} a ${fmt(e.to)}</div></div><button class="btn bad" onclick="delEsc(${e.id})">Remover</button></div>`).join('')||'<div class="mut">Nenhum horário de profissional.</div>'}</div>`}
+function saveEvAtend(){const s=sv($('#es').value),p=pet(+$('#ep').value),d=$('#ed').value,m=hm('#et'),e=$('#ee'),E=d?escOf(d,s.room,m):null,du=E&&E.svc===s.id?E.dur:s.dur;
+ if(!d||pd(d).getDay()===0)return e.textContent='Escolha um dia de funcionamento (segunda a sábado).';
+ if(!E&&(m<480||m+du>1080||(m<840&&m+du>720)))return e.textContent='Esse serviço não cabe nesse horário (almoço ou fim do expediente).';
+ if(!free(d,s.room,m,du,s.id))return e.textContent='Esse horário está ocupado ou bloqueado nesta sala.';
+ APPTS.push({id:nid++,date:d,room:s.room,start:m,dur:du,svc:s.id,pet:p.id,tutor:p.tutor,plan:tut(p.tutor).plano,status:'Agendado',prof:E&&E.svc===s.id?E.prof:undefined});log('Criou atendimento: '+s.n+' para '+p.nome);S.date=d;S.tab='agenda';render();toast('Atendimento criado (demonstração).')}
+function saveEvSala(){const b={id:nid++,kind:'sala',date:$('#bd').value,room:+$('#bs').value,start:hm('#b1'),end:hm('#b2'),reason:$('#br').value.trim()};
+ if(!b.date||b.end<=b.start||!b.reason)return $('#be').textContent='Informe data, horário e uma descrição.';
+ if(APPTS.some(a=>a.date===b.date&&a.room===b.room&&a.status!=='Cancelado'&&b.start<a.start+a.dur&&a.start<b.end))return $('#be').textContent='Já há atendimento marcado nesse período. Remarque antes de reservar.';
+ BLOCKS.push(b);log('Reservou '+ROOMS[b.room-1].n+' em '+fmt(b.date));S.date=b.date;render();toast('Sala reservada.')}
+function saveFeriado(){const d=$('#bd').value,apos=$('#fm').value==='apos',b={id:nid++,kind:'feriado',date:d,room:'all',start:apos?hm('#b1'):480,end:1080,reason:$('#br').value.trim()||'Feriado'};
+ if(!d)return $('#be').textContent='Informe a data.';BLOCKS.push(b);log('Criou feriado em '+fmt(d));S.date=d;render();toast('Feriado criado: a agenda do cliente deixa de mostrar esse período.')}
+function vPre(){const full=S.P.crm==='full',L=TUT.filter(t=>t.pre);
+ return`<div class="card"><h2>Pré-cadastro</h2><p class="mut">Clientes que fizeram o primeiro agendamento pelo link da clínica ficam aqui, pré-cadastrados, até a recepção conferir os dados e concluir o cadastro.</p></div><div class="list">`+(L.length?L.map(t=>{const m=mask(t,full),ps=PETS.filter(p=>p.tutor===t.id),f=APPTS.filter(a=>a.tutor===t.id).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  return`<div class="card"><div class="row between"><div><b>${esc(t.nome)}</b> <span class="pill">Pré-cadastro</span><div class="mut">${esc(m.tel)} · ${esc(t.plano)} · conheceu por: ${esc(t.origem)}</div></div><div class="row"><button class="btn" onclick="S.tab='agenda';S.sub='crm';openTut(${t.id})">Ver ficha</button><button class="btn pri" onclick="concluir(${t.id})">Concluir cadastro</button></div></div><div class="mut">Pets: ${ps.map(p=>esc(p.nome)).join(', ')}${f?' · Primeiro agendamento: '+esc(sv(f.svc).n)+', '+fmt(f.date):''}</div></div>`}).join(''):'<div class="card mut">Nenhum cliente em pré-cadastro.</div>')+'</div>'}
+function concluir(id){tut(id).pre=false;log('Concluiu o cadastro de '+tut(id).nome);render();toast('Cadastro concluído.')}
+function addBlock(){const t=hm,b={id:nid++,kind:'bloq',date:$('#bd').value,room:$('#bs').value==='all'?'all':+$('#bs').value,start:t('#b1'),end:t('#b2'),reason:$('#br').value.trim()||'Bloqueio',svc:$('#bv').value||undefined};
+ if(!b.date||b.end<=b.start)return $('#be').textContent='Informe a data e um horário final depois do inicial.';
+ BLOCKS.push(b);log('Criou um bloqueio em '+fmt(b.date));S.date=b.date;render();toast('Horário bloqueado.')}
+function delBlock(id){BLOCKS=BLOCKS.filter(b=>b.id!==id);log('Liberou um bloqueio');render();toast('Horário liberado.')}
+/* ANÁLISES */
+function bars(rows){const mx=Math.max(1,...rows.map(r=>r[1]));return rows.map(r=>`<div class="bar"><span>${esc(r[0])}</span><span class="tr"><i style="width:${r[1]/mx*100}%"></i></span><span>${r[1]}</span></div>`).join('')}
+function cnt(arr,f){const m={};arr.forEach(x=>{const k=f(x);m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function vStats(){const from=addD(TODAY,-28),A=APPTS.filter(a=>a.date>=from&&a.date<=TODAY),c=s=>A.filter(a=>a.status===s).length,base=c('Compareceu')+c('Faltou');
+ return`<div class="card"><h2>Análise da agenda de consultas: últimos 28 dias</h2><p class="mut">Dados fictícios de demonstração.</p></div><div class="tiles"><div class="card tile"><span class="mut">Atendimentos marcados</span><b>${A.length}</b></div><div class="card tile"><span class="mut">Compareceram</span><b>${c('Compareceu')}</b></div><div class="card tile"><span class="mut">Taxa de faltas</span><b>${base?Math.round(c('Faltou')/base*100):0}%</b></div><div class="card tile"><span class="mut">Cancelamentos</span><b>${c('Cancelado')}</b></div><div class="card tile"><span class="mut">Pedidos na fila</span><b>${FILA.length}</b></div></div>
+ <div class="cols"><div class="card"><h3>Por plano</h3>${bars(cnt(A,a=>a.plan))}</div><div class="card"><h3>Por serviço</h3>${bars(cnt(A,a=>sv(a.svc).n))}</div><div class="card"><h3>Por dia da semana</h3>${bars([1,2,3,4,5,6].map(d=>[DOWL[d],A.filter(a=>pd(a.date).getDay()===d).length]))}</div><div class="card"><h3>Como os tutores conheceram a clínica</h3>${bars(cnt(TUT,t=>t.origem))}</div></div>`}
+/* AGENDA GERAL E SUBSEÇÕES */
+const CLINICA='Vet Plus';
+const CATS=['Vacinas','Medicação','Exames','Quimioterapia','Pós-operatório','Procedimentos','Lembrete de horário'];
+const CATMAP={vac:'Vacinas',clin:'Medicação',ret:'Medicação',geri:'Medicação',us:'Exames',rx:'Exames',onco:'Quimioterapia',reto:'Quimioterapia',castra:'Pós-operatório',preop:'Pós-operatório',micro:'Procedimentos',perio:'Procedimentos',vol:'Procedimentos'};
+const STEPS={Vacinas:[1],Medicação:[3,10],Exames:[2],Quimioterapia:[7,14],'Pós-operatório':[1,3,7],Procedimentos:[1]};
+const REM=[[-2,'48 horas antes'],[-1,'24 horas antes'],[0,'1 hora antes']];
+const RTPL=['Oi, {t}! Aqui é da {c}. Passando para lembrar do atendimento de {p} em {d}, às {h}. Pode nos confirmar a presença?','Oi, {t}, tudo bem? É amanhã, às {h}, o atendimento de {p} na {c}. Chegue 10 minutos antes, por favor.','Oi, {t}! O atendimento de {p} é daqui a pouco, às {h}. Estamos esperando vocês!'];
+const TPL={
+ Vacinas:[['Oi, {t}, tudo bem? Aqui é da {c}. Passando para saber como {p} está depois da vacina. Qualquer reação diferente, é só nos avisar.','Oi, {t}! Aqui é da {c}. Como {p} passou o dia depois da vacina? Se tiver alguma dúvida, estamos por aqui.']],
+ Medicação:[['Oi, {t}, tudo bem? Aqui é da {c}. Gostaria de saber como {p} está respondendo à medicação.','Oi, {t}! Aqui é da {c}. Como {p} está com o tratamento? Está conseguindo dar a medicação direitinho?'],['Oi, {t}! Lembramos de {p} por aqui. Como está nesta semana? Se o tratamento terminou, conta para a gente como foi.']],
+ Exames:[['Oi, {t}, tudo bem? Aqui é da {c}. Estamos acompanhando o resultado dos exames de {p} e avisamos assim que tivermos novidades. Qualquer dúvida, é só falar.']],
+ Quimioterapia:[['Oi, {t}, tudo bem? Aqui é da {c}. Gostaria de saber como {p} está depois da quimioterapia. Se notou qualquer mudança, é só nos contar.','Oi, {t}! Aqui é da {c}. Passando para saber como {p} está se sentindo depois da quimioterapia. Qualquer dúvida, estamos por aqui.'],['Oi, {t}! Lembramos de {p} por aqui. Como está nesta semana? Se precisar de alguma coisa, é só chamar.']],
+ 'Pós-operatório':[['Oi, {t}, tudo bem? Aqui é da {c}. Como {p} passou a noite depois do procedimento? Está comendo e se movimentando bem?'],['Oi, {t}! Aqui é da {c}. Como está a cicatrização de {p}? Se notar vermelhidão, secreção ou incômodo, nos avise.'],['Oi, {t}! Lembramos de {p} por aqui. Já faz uma semana. Como está a recuperação?']],
+ Procedimentos:[['Oi, {t}, tudo bem? Aqui é da {c}. Passando para saber como {p} está depois do atendimento de ontem.']]};
+const fillT=(t,a)=>t.replace(/{t}/g,tut(a.tutor).nome.split(' ')[0]).replace(/{p}/g,pet(a.pet).nome).replace(/{c}/g,CLINICA).replace(/{d}/g,fmt(a.date)).replace(/{h}/g,T(a.start));
+function msgsFor(date){const out=[];APPTS.forEach(a=>{if(a.status==='Cancelado'||a.status==='Faltou')return;const cat=CATMAP[a.svc];
+ if(a.status==='Compareceu'&&STEPS[cat])STEPS[cat].forEach((off,i)=>{if(addD(a.date,off)===date){const v=TPL[cat][Math.min(i,TPL[cat].length-1)];out.push({key:a.id+'f'+i,a,cat,when:off+(off===1?' dia':' dias')+' depois: '+sv(a.svc).n+' de '+fmt(a.date),text:fillT(v[Math.abs(hash(String(a.id)+cat))%v.length],a)})}});
+ if(a.status==='Confirmado'||a.status==='Agendado')REM.forEach(([off,lb],i)=>{if(addD(a.date,off)===date)out.push({key:a.id+'r'+i,a,cat:'Lembrete de horário',when:lb+' do atendimento de '+fmt(a.date)+' às '+T(a.start),text:fillT(RTPL[i],a)})})});return out}
+const dateBar=()=>`<div class="card row between"><div class="row"><button class="btn" onclick="S.date=addD(S.date,-1);render()" aria-label="Dia anterior">←</button><input type="date" value="${S.date}" onchange="S.date=this.value||S.date;render()" aria-label="Data"><button class="btn" onclick="S.date=addD(S.date,1);render()" aria-label="Próximo dia">→</button><button class="btn" onclick="S.date='${TODAY}';render()">Hoje</button></div><b>${DOWL[pd(S.date).getDay()]}, ${fmt(S.date)}</b></div>`;
+function subsAllowed(){const P=S.P,full=P.crm==='full',l=['geral'];if(full)l.push('msgs','prof','forn','lab');if(P.crm)l.push('crm');return l}
+const SUBN={geral:'Agenda geral',msgs:'Mensagens do dia',prof:'Lembretes de profissionais',forn:'Lembretes de fornecedores',lab:'Lembretes de laboratórios',crm:'Lista de tutores e pacientes'};
+function navHtml(){const P=S.P,b=(on,act,n,c)=>`<button ${on?'aria-current="page"':''} onclick="S.menu=0;${act};render()">${n}${c?'<span class="n">'+c+'</span>':''}</button>`;
+ let h='<div class="grp">Agenda de consultas</div>'+subsAllowed().map(k=>b(S.tab==='agenda'&&S.sub===k,`S.tab='agenda';S.sub='${k}'`,SUBN[k])).join('')+'<hr>';
+ h+=b(S.tab==='novo',"S.tab='novo'",'Criar evento')+b(S.tab==='fila',"S.tab='fila'",'Pedido de sala',filaN());
+ if(P.stats)h+=b(S.tab==='stats',"S.tab='stats'",'Análise da agenda de consultas');
+ if(P.crm==='full'||P.crm==='masked')h+=b(S.tab==='pre',"S.tab='pre'",'Pré-cadastro',preN());
+ if(P.users)h+=b(S.tab==='users',"S.tab='users'",'Usuários');return h}
+function leftList(){const q=norm(S.lq),full=S.P.crm==='full';
+ const L=TUT.filter(t=>{if(!q)return true;const ps=PETS.filter(x=>x.tutor===t.id).map(x=>x.nome).join(' ');return norm(t.nome+' '+ps+(full?' '+t.cpf+' '+t.tel:'')).includes(q)||(full&&dig(q)&&dig(t.cpf+t.tel).includes(dig(q)))}).sort((a,b)=>a.nome.localeCompare(b.nome));
+ return L.map(t=>{const ps=PETS.filter(x=>x.tutor===t.id);return`<button class="tl" ${S.tutor===t.id&&S.tab==='agenda'&&S.sub==='crm'?'aria-current="true"':''} onclick="S.tab='agenda';S.sub='crm';openTut(${t.id})"><b>${esc(t.nome)}</b><span>${ps.length?ps.map(x=>esc(x.nome)).join(', '):'Sem paciente vinculado'}</span></button>`}).join('')||'<p class="mut">Nenhum resultado.</p>'}
+function onLq(v){S.lq=v;$('#llist').innerHTML=leftList()}
+function leftHtml(){return`<h2>Tutores e pacientes</h2><input id="lq" type="search" placeholder="Buscar tutor ou paciente" aria-label="Buscar tutor ou paciente" value="${esc(S.lq||'')}" oninput="onLq(this.value)"><div id="llist">${leftList()}</div>`}
+function vAtiv(){if(!subsAllowed().includes(S.sub))S.sub='geral';return({geral:vAgenda,msgs:vMsgs,prof:vProf,forn:()=>vSupp('f'),lab:()=>vSupp('l'),crm:vCrm})[S.sub]()}
+let MC={};
+function mlistHtml(){const q=norm(S.mq),all=Object.values(MC).filter(m=>(S.mcat==='all'||m.cat===S.mcat)&&(!q||norm(pet(m.a.pet).nome+' '+tut(m.a.tutor).nome).includes(q)));
+ return all.length?all.map(m=>{const p=pet(m.a.pet),t=tut(m.a.tutor),k=m.key,sent=S.sent[k];
+  return`<div class="card list"><div><b>${esc(p.nome)}</b> · ${esc(t.nome)} <span class="pill">${esc(m.cat)}</span> ${sent?'<span class="pill s-Compareceu">Enviada</span>':''}<div class="mut">${esc(m.when)}</div></div><p style="margin:0">${esc(m.text)}</p><div class="row"><a class="btn pri" href="https://wa.me/55${dig(t.tel)}?text=${encodeURIComponent(m.text)}" target="_blank" rel="noopener" onclick="S.sent['${k}']=true">Abrir no WhatsApp</a><button class="btn" onclick="copyMsg('${k}')">Copiar mensagem</button><button class="btn" onclick="S.sent['${k}']=!S.sent['${k}'];render()">${sent?'Desmarcar envio':'Marcar como enviada'}</button></div></div>`}).join(''):'<div class="card mut">Nenhuma mensagem para este dia e esta categoria.</div>'}
+function onMq(v){S.mq=v;$('#mlist').innerHTML=mlistHtml()}
+function copyMsg(k){const tx=MC[k].text,show=()=>{S.modal=()=>`<div class="overlay" onclick="if(event.target===this)closeM()"><div class="modal"><h2>Mensagem</h2><textarea rows="6" readonly onfocus="this.select()">${esc(tx)}</textarea><button class="btn" onclick="closeM()">Fechar</button></div></div>`;render()};
+ try{navigator.clipboard.writeText(tx).then(()=>toast('Mensagem copiada.'),show)}catch(e){show()}}
+function vMsgs(){const all=msgsFor(S.date);MC={};all.forEach(m=>MC[m.key]=m);const cnt=c=>all.filter(m=>c==='all'||m.cat===c).length,env=all.filter(m=>S.sent[m.key]).length;
+ const chips=['all',...CATS].map(c=>`<button class="btn ${S.mcat===c?'pri':''}" onclick="S.mcat='${c}';render()">${c==='all'?'Todas':c} (${cnt(c)})</button>`).join('');
+ return dateBar()+`<div class="card"><h2>Mensagens do dia</h2><p class="mut">Resumo e mensagens juntos: ${all.length} mensagens para este dia, ${env} enviadas, ${all.length-env} pendentes. Os textos mudam de uma semana para a outra para não parecerem robôs. Escolha a categoria para ver só aquele tipo.</p><div class="row">${chips}</div><label class="field" style="margin-top:10px">Buscar por paciente ou tutor<input id="mq" type="search" value="${esc(S.mq)}" oninput="onMq(this.value)"></label></div><div class="list" id="mlist">${mlistHtml()}</div>`}
+function vProf(){const d=S.date,L=[],seen={};
+ APPTS.forEach(a=>{if(!a.prof||a.status==='Cancelado')return;
+  if(addD(d,2)===a.date){const k='c'+a.prof+a.date;if(!seen[k]){seen[k]=1;L.push({k,t:'Confirmar presença de '+a.prof+' em '+fmt(a.date),d:'Atendimento: '+sv(a.svc).n+' · '+ROOMS[a.room-1].n})}}
+  if(a.status==='Compareceu'&&addD(a.date,2)===d)L.push({k:'l'+a.id,t:'Cobrar laudo ou relatório de '+a.prof,d:pet(a.pet).nome+' · '+sv(a.svc).n+' em '+fmt(a.date)})});
+ SCHED.forEach(e=>{if(addD(e.to,-7)===d)L.push({k:'e'+e.id,t:'Renovar os horários de '+e.prof,d:'A escala termina em '+fmt(e.to)})});
+ return dateBar()+`<div class="card"><h2>Lembretes de profissionais</h2><p class="mut">O que cobrar de cada profissional neste dia: confirmar presença antes do atendimento e pedir laudos e relatórios depois.</p></div><div class="list">${L.map(x=>`<div class="item"><label class="row"><input type="checkbox" ${S.done[x.k]?'checked':''} onchange="S.done['${x.k}']=this.checked;render()"> <span><b>${esc(x.t)}</b><span class="mut" style="display:block">${esc(x.d)}</span></span></label>${S.done[x.k]?'<span class="pill s-Compareceu">Feito</span>':''}</div>`).join('')||'<div class="card mut">Nenhum lembrete de profissional neste dia.</div>'}</div>`}
+let SUPP=[{id:1,k:'f',f:'Distribuidora de vacinas',a:'Conferir a entrega do pedido do mês',d:addD(TODAY,1)},{id:2,k:'f',f:'Fornecedor de microchips',a:'Repor o estoque de microchips',d:addD(TODAY,3)},{id:3,k:'l',f:'Laboratório parceiro',a:'Cobrar resultados em atraso',d:addD(TODAY,-1)},{id:4,k:'f',f:'Fornecedor de medicamentos',a:'Pagar o boleto do pedido',d:addD(TODAY,5)},{id:5,k:'l',f:'Laboratório de patologia',a:'Conferir o envio das amostras da semana',d:addD(TODAY,2)}];
+function addSupp(k){const f=$('#sf2').value.trim(),a=$('#sa').value.trim(),d=$('#sdt').value;if(!f||!a||!d)return $('#se').textContent='Informe o nome, o assunto e a data.';SUPP.push({id:nid++,k,f,a,d});log('Criou lembrete de '+(k==='l'?'laboratório':'fornecedor')+': '+f);render();toast('Lembrete criado.')}
+function vSupp(k){const lab=k==='l',L=SUPP.filter(x=>x.k===k).sort((a,b)=>a.d.localeCompare(b.d));
+ return`<div class="card"><h2>${lab?'Lembretes de laboratórios':'Lembretes de fornecedores'}</h2><p class="mut">${lab?'Envio de amostras, resultados em atraso e cobranças de laudos.':'Entregas, pedidos, pagamentos e cobranças com fornecedores.'}</p><div class="row"><label class="field">${lab?'Laboratório':'Fornecedor'}<input id="sf2"></label><label class="field grow">Assunto<input id="sa" placeholder="${lab?'Ex.: Cobrar resultado de exame':'Ex.: Repor estoque de vacinas'}"></label><label class="field">Data<input type="date" id="sdt" value="${TODAY}"></label></div><div class="err" id="se"></div><button class="btn pri" onclick="addSupp('${k}')">Criar lembrete</button></div><div class="list">${L.map(x=>`<div class="item"><label class="row"><input type="checkbox" ${S.done['s'+x.id]?'checked':''} onchange="S.done['s${x.id}']=this.checked;render()"> <span><b>${esc(x.f)}</b>: ${esc(x.a)}<span class="mut" style="display:block">${fmt(x.d)}${x.d<TODAY&&!S.done['s'+x.id]?' · <b style="color:var(--bad)">atrasado</b>':''}</span></span></label>${S.done['s'+x.id]?'<span class="pill s-Compareceu">Feito</span>':''}</div>`).join('')||'<div class="card mut">Nenhum lembrete.</div>'}</div>`}
+function openNewTut(){S.modal=()=>`<div class="overlay" onclick="if(event.target===this)closeM()"><div class="modal" role="dialog" aria-label="Novo tutor"><h2>Novo tutor</h2><label class="field">Nome completo<input id="tn"></label><label class="field">CPF<input id="tc" inputmode="numeric"></label><label class="field">Telefone<input id="tt" type="tel"></label><label class="field">Plano<select id="tp">${PLANS.map(x=>`<option>${x}</option>`).join('')}</select></label><div class="err" id="e"></div><div class="row"><button class="btn pri" onclick="saveTut()">Salvar</button><button class="btn" onclick="closeM()">Fechar</button></div></div></div>`;render()}
+function saveTut(){const n=$('#tn').value.trim(),c=dig($('#tc').value),tl=$('#tt').value.trim();if(!n||c.length!==11||!tl)return $('#e').textContent='Informe o nome, o CPF com 11 números e o telefone.';
+ const t={id:nid++,nome:n,cpf:c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'),tel:tl,email:'',plano:$('#tp').value,origem:'Cadastro na clínica',pre:false};TUT.push(t);log('Criou o tutor '+n);S.modal=null;S.tutor=t.id;S.pet=null;render();toast('Tutor criado. Agora vincule os pacientes.')}
+function openNewPet(tid){S.modal=()=>`<div class="overlay" onclick="if(event.target===this)closeM()"><div class="modal" role="dialog" aria-label="Novo paciente"><h2>Novo paciente de ${esc(tut(tid).nome)}</h2><label class="field">Nome<input id="pn"></label><div class="row"><label class="field">Espécie<select id="pe"><option>Cão</option><option>Gato</option><option>Outra</option></select></label><label class="field">Raça<input id="pr"></label></div><div class="row"><label class="field">Peso (kg)<input id="pw" type="number" min="0" step="0.1"></label><label class="field">Idade<input id="pi" placeholder="Ex.: 3 anos"></label></div><label class="field">Temperamento<select id="pt"><option>Dócil</option><option>Muito medroso</option><option>Arisco</option><option>Reativo ou não gosta de outros animais</option></select></label><div class="err" id="e"></div><div class="row"><button class="btn pri" onclick="savePet(${tid})">Salvar</button><button class="btn" onclick="closeM()">Fechar</button></div></div></div>`;render()}
+function savePet(tid){const n=$('#pn').value.trim(),w=parseFloat($('#pw').value);if(!n||!(w>=0))return $('#e').textContent='Informe o nome e o peso.';
+ PETS.push({id:nid++,tutor:tid,nome:n,esp:$('#pe').value,raca:$('#pr').value.trim()||'SRD',peso:w,temp:$('#pt').value,idade:$('#pi').value.trim()||'—'});log('Vinculou o paciente '+n+' a '+tut(tid).nome);S.modal=null;render();toast('Paciente vinculado ao tutor.')}
+/* USUÁRIOS E REGISTRO */
+function vUsers(){return`<div class="card"><h2>Usuários e perfis</h2><p class="mut">Perfis: master, gerente, recepcionista, auxiliar, médico da casa e médico volante. O volante só acessa as salas 3 e 4, e só com a licença ativa. O auxiliar agenda nas salas 2 e coleta (ajustável).</p></div>
+ <div class="card" style="overflow-x:auto"><table class="t2"><thead><tr><th>Nome</th><th>E-mail</th><th>Salas que edita</th><th>Licença</th></tr></thead><tbody>${USR.map(u=>{const p=perms(u);return`<tr><td>${esc(u.n)}</td><td>${esc(u.mail)}</td><td>${p.locked?'—':p.edit.length===5?'Todas':p.edit.map(r=>ROOMS[r-1].n.replace('Consultório ','Cons. ')).join(', ')}</td><td>${u.role==='vol'?`<button class="btn ${S.lic[u.id]!==false?'':'bad'}" onclick="togLic('${u.id}')">${S.lic[u.id]!==false?'Ativa: desligar':'Inativa: ativar'}</button>`:'<span class="mut">Sempre ativa</span>'}</td></tr>`}).join('')}</tbody></table></div>
+ <div class="card"><h3>Novo usuário (demonstração)</h3><div class="row"><label class="field">Nome<input id="un"></label><label class="field">E-mail<input id="um" type="email"></label><label class="field">Perfil<select id="ur"><option value="rec">Recepcionista</option><option value="aux">Auxiliar</option><option value="vol">Médico volante</option><option value="ger">Gerente</option>${S.u.role==='master'?'<option value="master">Master</option>':''}</select></label></div><div class="err" id="ue"></div><button class="btn pri" onclick="addUser()">Adicionar</button></div>`}
+function togLic(id){S.lic[id]=S.lic[id]===false;log((S.lic[id]?'Ativou':'Desligou')+' a licença de '+USR.find(u=>u.id===id).n);render()}
+function addUser(){const n=$('#un').value.trim(),m=$('#um').value.trim();if(!n||!m)return $('#ue').textContent='Preencha nome e e-mail.';const role=$('#ur').value,id='n'+nid++;USR.push({id,n,role,mail:m,ult:'nunca'});USERS.push({id,n,role});S.lic[id]=true;log('Criou o usuário '+n);render();toast('Usuário adicionado à demonstração.')}
+function vLog(){return`<div class="card"><h2>Registro de acessos</h2><p class="mut">Quem consultou ou alterou fichas e agenda, para a segurança dos dados (LGPD).</p></div><div class="card" style="overflow-x:auto"><table class="t2"><thead><tr><th>Quando</th><th>Quem</th><th>O que fez</th></tr></thead><tbody>${LOG.map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.u)}</td><td>${esc(l.a)}</td></tr>`).join('')}</tbody></table></div>`}
+render();
+</script>
+</body>
+</html>
