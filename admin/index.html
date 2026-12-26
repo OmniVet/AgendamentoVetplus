@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Vet Plus | Cadastro de clientes (equipe)</title>
+<style>
+:root{--bg:#f4f9f9;--card:#fff;--ink:#16302d;--mut:#57706c;--line:#d5e3e0;--ac:#0a7f7d;--or:#f27b0a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:16px 16px 40px}h1{font-size:1.4rem;margin:12px 0 4px}h2{font-size:1.05rem;margin:20px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--or);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;margin-top:10px;font-size:.9rem}input,select{width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:8px;font:inherit}
+button{width:100%;margin-top:12px;padding:13px;border-radius:10px;border:1px solid var(--ac);background:var(--ac);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button.sec{background:none;color:var(--ac)}button:disabled{opacity:.5}.mut{color:var(--mut);font-size:.9rem}.err{color:#c0392b;min-height:1.2em}.ok{color:#0a7f3d;font-weight:600}
+.pet{border-top:1px dashed var(--line);margin-top:12px;padding-top:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>Cadastro de clientes</h1>
+<p class="mut">Área da equipe da clínica. Cadastra o tutor e os pets e libera o "Já tenho cadastro" no site.</p>
+<div id="app"></div>
+</main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getFirestore,collection,doc,writeBatch,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {firebaseConfig} from '../firebase-config.js';
+const app=initializeApp(firebaseConfig),db=getFirestore(app),auth=getAuth(app),A=document.getElementById('app');
+const dig=v=>String(v||'').replace(/\D/g,'');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let npets=1,msg='';
+const petBlock=i=>`<div class="pet"><h2>Animal ${i+1}</h2><label>Nome<input name="pn${i}" ${i===0?'required':''}></label><label>Espécie<select name="pe${i}"><option>Cão</option><option>Gato</option><option>Outra</option></select></label><label>Raça<input name="pr${i}" placeholder="SRD, se não tiver raça"></label><label>Peso aproximado (kg)<input name="pw${i}" type="number" step="0.1" min="0"></label><label>Temperamento<select name="pt${i}"><option>Dócil</option><option>Muito medroso</option><option>Arisco</option><option>Reativo ou não gosta de outros animais</option></select></label><label>Data de nascimento (se souber)<input name="pb${i}" type="date"></label></div>`;
+function login(err=''){A.innerHTML=`<div class="card"><h2>Entrar</h2><form id="f"><label>E-mail<input name="e" type="email" required autocomplete="username"></label><label>Senha<input name="s" type="password" required autocomplete="current-password"></label><p class="err" role="alert">${esc(err)}</p><button>Entrar</button></form></div>`;
+ document.getElementById('f').onsubmit=async ev=>{ev.preventDefault();const d=new FormData(ev.target);try{await signInWithEmailAndPassword(auth,d.get('e'),d.get('s'))}catch(x){login('E-mail ou senha incorretos.')}}}
+function form(){const keep=document.getElementById('f');const v={};if(keep)new FormData(keep).forEach((x,k)=>v[k]=x);
+ A.innerHTML=`<div class="card"><form id="f"><h2>Tutor</h2><label>Nome completo<input name="nome" required></label><label>CPF<input name="cpf" required inputmode="numeric" placeholder="000.000.000-00"></label><label>Telefone completo, com DDD<input name="tel" type="tel" required placeholder="(85) 99999-9999"></label><label>E-mail<input name="email" type="email"></label><label>Endereço<input name="end"></label><label>Profissão<input name="prof"></label>${[...Array(npets).keys()].map(petBlock).join('')}<button type="button" class="sec" id="mais">+ Adicionar outro animal</button><p class="err" id="err" role="alert"></p><p class="ok" id="ok">${esc(msg)}</p><button id="salvar">Salvar cadastro</button></form><button class="sec" id="sair">Sair</button></div>`;
+ const f=document.getElementById('f');Object.entries(v).forEach(([k,x])=>{if(f.elements[k])f.elements[k].value=x});
+ document.getElementById('mais').onclick=()=>{if(npets<6){npets++;msg='';form()}};
+ document.getElementById('sair').onclick=()=>signOut(auth);
+ f.onsubmit=async ev=>{ev.preventDefault();const d=new FormData(f),err=document.getElementById('err'),btn=document.getElementById('salvar');err.textContent='';
+  const cpf=dig(d.get('cpf')),tel=dig(d.get('tel'));
+  if(cpf.length!==11)return err.textContent='O CPF precisa ter 11 números.';
+  if(tel.length<10)return err.textContent='Informe o telefone com DDD.';
+  btn.disabled=true;btn.textContent='Salvando...';
+  try{const id=await sha('vetplus|'+cpf+'|'+tel.slice(-4)),b=writeBatch(db),tr=doc(collection(db,'tutores')),pets=[];
+   b.set(tr,{nome:d.get('nome').trim(),cpf,tel,email:(d.get('email')||'').trim(),end:(d.get('end')||'').trim(),prof:(d.get('prof')||'').trim(),origem:'cadastro_clinica',criadoEm:serverTimestamp()});
+   for(let i=0;i<npets;i++){const n=(d.get('pn'+i)||'').trim();if(!n)continue;const pr=doc(collection(db,'pacientes')),p={nome:n,especie:d.get('pe'+i),raca:(d.get('pr'+i)||'SRD').trim()||'SRD',peso:String(d.get('pw'+i)||''),temp:d.get('pt'+i),nasc:d.get('pb'+i)||''};
+    b.set(pr,{tutorId:tr.id,...p,criadoEm:serverTimestamp()});pets.push({id:pr.id,...p})}
+   b.set(doc(db,'acesso',id),{tutorId:tr.id,nome:d.get('nome').trim().split(' ')[0],pets,atualizadoEm:serverTimestamp()});
+   await b.commit();npets=1;msg='Cadastro salvo. O cliente já pode entrar pelo "Já tenho cadastro".';f.reset();form()}
+  catch(x){btn.disabled=false;btn.textContent='Salvar cadastro';err.textContent=x&&x.code==='permission-denied'?'Sem permissão. Confira se o seu usuário está ativo na coleção users.':'Não foi possível salvar agora. Tente de novo.'}}}
+onAuthStateChanged(auth,u=>u?form():login());
+</script>
+</body>
+</html>

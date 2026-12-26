@@ -115,23 +115,30 @@ const CLIENTES=[{cpf:'11122233344',cpfF:'111.222.333-44',tel4:'4321',tutor:'Mari
 const formOk=()=>st.mode==='novo'||(st.mode==='cli'&&st.cli);
 const BACK={1:9,2:1,3:2,4:3,5:4,7:0,8:0,9:0,20:0,21:20,22:21,30:0,31:9,32:0};
 function startNew(){st.mode='novo';st.cli=null;go(9)}
-function startLogin(){go(REAL?32:30)}
+function startLogin(){go(30)}
 function pickPlan(id){if(st.plan!==id){st.sel=[];st.plan=id}go(1)}
 function chooseMode(m){st.mode=m;st.cli=null;st.err='';st.slotIds=[];render()}
-function lookup(e){e.preventDefault();const d=new FormData(e.target),cpf=String(d.get('lcpf')).replace(/\D/g,''),t4=String(d.get('lt4')).replace(/\D/g,'');st.tries=st.tries||0;
+async function lookup(e){e.preventDefault();const d=new FormData(e.target),cpf=String(d.get('lcpf')).replace(/\D/g,''),t4=String(d.get('lt4')).replace(/\D/g,'');st.tries=st.tries||0;
  if(st.tries>=3){st.err='Muitas tentativas. Fale com a clínica para atualizar o seu cadastro.';return render()}
- const c=CLIENTES.find(x=>x.cpf===cpf&&x.tel4===t4);
- if(!c){st.tries++;st.err='Não encontramos um cadastro com esses dados. Confira o CPF e os 4 últimos números do telefone, ou escolha "Primeira vez na clínica".';return render()}
- st.cli=c;st.mode='cli';st.tries=0;st.err='';st.f.tutor=c.tutor;st.f.cpf=c.cpfF;st.f.tel=c.tel;st.f.email=c.email;st.f.end=c.end;st.f.prof=c.prof;st.f.origem=c.origem;st.f.lgpd='on';st.slotIds=[];st.n=1;go(9)}
+ let c=null;
+ try{if(REAL){if(cpf.length!==11||t4.length!==4){st.err='Confira o CPF (11 números) e os 4 últimos números do telefone.';return render()}
+   const a=await window.FB.buscarAcesso(await sha('vetplus|'+cpf+'|'+t4));
+   if(a)c={tutorId:a.tutorId,tutor:a.nome,pets:a.pets||[],cpfF:cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4')}}
+  else c=CLIENTES.find(x=>x.cpf===cpf&&x.tel4===t4)||null}
+ catch(x){st.err='Não conseguimos verificar agora. Tente de novo em instantes.';return render()}
+ if(!c){st.tries++;st.err='Não encontramos um cadastro com esses dados. Confira o CPF e os 4 últimos números do telefone, ou volte e escolha "Cadastrar tutor ou novo animal".';return render()}
+ st.cli=c;st.mode='cli';st.tries=0;st.err='';['tutor','cpf','tel','email','end','prof','origem'].forEach(k=>st.f[k]=(k==='cpf'?c.cpfF:c[k])||'');st.f.lgpd='on';st.slotIds=[];st.n=1;go(9)}
 function applySlots(prev,ids){const pl=st.cli.pets;st.ph=st.ph||{};
  if(!ids.length){const k=sf(0);['pet','especie','raca','peso','temp','nasc','idade','un'].forEach(f=>st.f[f+k]='');delete st.ph[0]}
- ids.forEach((id,i)=>{if(prev[i]===id)return;const k=sf(i),p=pl.find(x=>x.id===id);['pet','especie','raca','peso','temp','nasc','idade','un'].forEach(f=>{st.f[f+k]=p?(p[f]||''):''});if(p)st.ph[i]={name:'foto já cadastrada'};else delete st.ph[i]});
+ ids.forEach((id,i)=>{if(prev[i]===id)return;const k=sf(i),p=pl.find(x=>String(x.id)===id);['pet','especie','raca','peso','temp','nasc','idade','un'].forEach(f=>{st.f[f+k]=p?String((f==='pet'?(p.pet||p.nome):p[f])||''):''});if(p)st.ph[i]={name:'foto já cadastrada'};else delete st.ph[i]});
  st.n=Math.max(ids.length,1);st.slotIds=ids;st.date=st.time='';render()}
 function pickPet(id){const f=document.querySelector('form');if(f)save(f);const prev=(st.slotIds||[]).slice();let ids=prev.slice();
  if(multi())ids=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];else ids=ids.includes(id)?[]:[id];applySlots(prev,ids)}
-function cliBox(){if(REAL)return '';if(st.mode!=='cli')return `<button type="button" class="sec" onclick="chooseMode('cli')">Já sou cliente: buscar meu cadastro</button>`;
+const tutorFields=()=>REAL&&st.mode==='cli'?`<h2>Seus dados</h2><div class="note"><p>Seus dados já estão no nosso cadastro. Se mudou telefone, e-mail ou endereço, atualize abaixo. Se não mudou, deixe em branco.</p></div>${inp('tel','Novo telefone (opcional)','tel',false)}${inp('email','Novo e-mail (opcional)','email',false)}${inp('end','Novo endereço (opcional)','text',false)}`:`<h2>Tutor</h2>${inp('tutor','Nome completo')}${inp('cpf','CPF do responsável pelo plano','text',true,'inputmode="numeric"')}${inp('tel','Telefone','tel')}${inp('email','E-mail','email')}${inp('end','Endereço residencial')}${inp('prof','Profissão')}${sel('origem','Onde nos conheceu?',['Plano de saúde','Google','Instagram','Indicação','Outro'])}`;
+async function sha(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function cliBox(){if(REAL&&st.mode!=='cli')return '';if(st.mode!=='cli')return `<button type="button" class="sec" onclick="chooseMode('cli')">Já sou cliente: buscar meu cadastro</button>`;
  const ids=st.slotIds||[],c=st.cli;
- return `<div class="note"><b>Olá, ${esc(c.tutor.split(' ')[0])}! Encontramos o seu cadastro.</b><p>Confira os dados abaixo e escolha para qual pet é o atendimento${multi()?' (pode escolher mais de um)':''}. O seu consentimento da LGPD já está registrado.</p></div><h2>Para qual pet?</h2>${c.pets.map(p=>`<button type="button" class="opt" aria-pressed="${ids.includes(p.id)}" onclick="pickPet(${p.id})"><b>${ids.includes(p.id)?'✓ ':''}${esc(p.pet)}</b><span>${esc(p.especie)} · ${esc(p.raca)}</span></button>`).join('')}<button type="button" class="opt" aria-pressed="${ids.includes(0)}" onclick="pickPet(0)"><b>${ids.includes(0)?'✓ ':''}+ Incluir animal novo</b><span>Um pet que ainda não veio à clínica: você preenche os dados dele</span></button>${ids.length?'':'<p class="err">Escolha o pet para continuar.</p>'}`}
+ return `<div class="note"><b>Olá, ${esc(c.tutor.split(' ')[0])}! Encontramos o seu cadastro.</b><p>Confira os dados abaixo e escolha para qual pet é o atendimento${multi()?' (pode escolher mais de um)':''}. O seu consentimento da LGPD já está registrado.</p></div><h2>Para qual pet?</h2>${c.pets.map(p=>`<button type="button" class="opt" aria-pressed="${ids.includes(String(p.id))}" onclick="pickPet('${p.id}')"><b>${ids.includes(String(p.id))?'✓ ':''}${esc(p.pet||p.nome)}</b><span>${esc(p.especie)} · ${esc(p.raca)}</span></button>`).join('')}<button type="button" class="opt" aria-pressed="${ids.includes('0')}" onclick="pickPet('0')"><b>${ids.includes('0')?'✓ ':''}+ Incluir animal novo</b><span>Um pet que ainda não veio à clínica: você preenche os dados dele</span></button>${ids.length?'':'<p class="err">Escolha o pet para continuar.</p>'}`}
 const VOLS=[{id:'v1',n:'Dra. Monique',esp:'Dermatologia',sala:'Sala 3',dias:[1,5],a:14,b:18},{id:'v2',n:'Dr. Frederico',esp:'Ultrassom',sala:'Sala 4',dias:[2],a:9,b:14},{id:'v3',n:'Ortopedista (exemplo)',esp:'Ortopedia',sala:'Sala 3',dias:[3],a:14,b:18}];
 const DW=['dom','seg','ter','qua','qui','sex','sáb'],fdv=d=>d.split('-').reverse().join('/');
 const hv=x=>[...x].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
@@ -171,7 +178,7 @@ function render(){
  if(REAL&&st.step===2&&!st.mode)st.mode='novo';
  if(st.step===2&&!st.mode)h=`<h1>Seus dados</h1><p class="mut">Você já foi atendido(a) por nós?</p><button type="button" class="opt" onclick="chooseMode('novo')"><b>Primeira vez na clínica</b><span>Preencha os dados do tutor e do pet</span></button><button type="button" class="opt" onclick="chooseMode('cli')"><b>Já sou cliente</b><span>Encontramos o seu cadastro e você não precisa digitar tudo de novo</span></button>${back(1)}`;
  if(st.step===2&&st.mode==='cli'&&!st.cli)h=`<h1>Já sou cliente</h1><p class="mut">Para proteger os seus dados, confirme duas informações do cadastro.</p><form onsubmit="lookup(event)"><label>CPF do responsável<input name="lcpf" required inputmode="numeric" autocomplete="off"></label><label>Últimos 4 números do telefone cadastrado<input name="lt4" required inputmode="numeric" maxlength="4" autocomplete="off"></label><p class="err" role="alert">${esc(st.err||'')}</p><div class="note"><p>Usamos essas informações só para localizar o seu cadastro.</p><p class="mut">Para testar a demonstração: CPF 111.222.333-44 e final 4321, ou CPF 555.666.777-88 e final 1234.</p></div><button class="pri">Buscar meu cadastro</button></form><button type="button" class="sec" onclick="chooseMode(null)">Voltar</button>`;
- if(st.step===2&&formOk())h=`<h1>Seus dados</h1>${cliBox()}<form onsubmit="submitData(event)"><h2>Tutor</h2>${inp('tutor','Nome completo')}${inp('cpf','CPF do responsável pelo plano','text',true,'inputmode="numeric"')}${inp('tel','Telefone','tel')}${inp('email','E-mail','email')}${inp('end','Endereço residencial')}${inp('prof','Profissão')}${sel('origem','Onde nos conheceu?',['Plano de saúde','Google','Instagram','Indicação','Outro'])}
+ if(st.step===2&&formOk())h=`<h1>Seus dados</h1>${cliBox()}<form onsubmit="submitData(event)">${tutorFields()}
  ${(st.mode==='cli'&&!(st.slotIds||[]).length)?'':todos().map(petForm).join('')}${has('ret')||has('retesp')?inp('ant','Data da consulta anterior','date',true,`max="${iso(new Date())}"`):''}${has('retesp')?sel('modo','Como prefere o retorno?',['Presencial','Online']):''}${multi()?`<button type="button" class="sec" onclick="addPet(1)">+ Adicionar outro pet</button>${pets()>1?'<button type="button" class="sec" onclick="addPet(-1)">Remover o último pet</button>':''}`:''}
  <div class="note"><b>Seus dados e a LGPD</b><p>Respeitamos a Lei Geral de Proteção de Dados. As informações do tutor e do pet serão usadas apenas para o agendamento e o atendimento.</p><label class="chk"><input type="checkbox" name="lgpd" required ${st.f.lgpd?'checked':''}> Autorizo esse uso e declaro que as informações são verdadeiras.</label></div><p class="err" id="err" role="alert"></p><button class="pri">Continuar</button></form>${back(1)}${REAL?'':''}`;
  if(st.step===3){const f=st.f;h='<h1>Sobre o seu atendimento</h1>'+SERV.filter(x=>has(x.id)).map(x=>`<div class="note"><b>${x.n}</b><strong class="price">${price(x)}${pets()>1?' por pet':''}</strong><p>${x.d}</p></div>`).join('')+'<h2>Orientações importantes</h2>';
@@ -229,9 +236,9 @@ const strs=o=>Object.fromEntries(Object.entries(o).filter(([k,v])=>typeof v==='s
 async function confirmar(btn){const err=document.getElementById('cerr');err.textContent='';btn.disabled=true;btn.textContent='Enviando...';
  try{if(!window.FB)throw {code:'offline'};const f=st.f,pacs=[];
   for(const i of todos()){const k=sf(i);let foto='';try{if(st.ph&&st.ph[i]instanceof Blob)foto=await shrink(st.ph[i])}catch(e){}
-   pacs.push({nome:f['pet'+k]||'',especie:f['especie'+k]||'',raca:f['raca'+k]||'',peso:f['peso'+k]||'',temp:f['temp'+k]||'',nasc:f['nasc'+k]||'',idade:f['idade'+k]||'',un:f['un'+k]||'',foto})}
+   pacs.push({petId:(st.mode==='cli'&&(st.slotIds||[])[i]&&st.slotIds[i]!=='0')?st.slotIds[i]:'',novo:st.mode==='cli'&&(st.slotIds||[])[i]==='0',nome:f['pet'+k]||'',especie:f['especie'+k]||'',raca:f['raca'+k]||'',peso:f['peso'+k]||'',temp:f['temp'+k]||'',nasc:f['nasc'+k]||'',idade:f['idade'+k]||'',un:f['un'+k]||'',foto})}
   const req=isReq(),room=roomOf(),res=req?[]:blockIds(st.date,st.time,dur()||30).map(id=>({id,dia:st.date,sala:room}));
-  const ped={origem:'link_cliente',status:'pendente',plano:st.plan,servicos:[...st.sel],
+  const ped={clienteExistenteId:(st.cli&&st.cli.tutorId)||'',origem:'link_cliente',status:'pendente',plano:st.plan,servicos:[...st.sel],
    tutor:{nome:f.tutor||'',cpf:f.cpf||'',tel:f.tel||'',email:f.email||'',end:f.end||'',prof:f.prof||'',origem:f.origem||''},pacientes:pacs,
    horario:req?null:{data:st.date,inicio:st.time,duracao:dur()||30,sala:room},
    pedidoDeSala:req?{opcoes:st.us||[],qualquer:f.qualquer||'',formulario:strs(f)}:null,
@@ -250,11 +257,12 @@ render();
 </script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import {getFirestore,collection,doc,writeBatch,serverTimestamp,query,where,getDocs} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {getFirestore,collection,doc,writeBatch,serverTimestamp,query,where,getDocs,getDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import {firebaseConfig} from './firebase-config.js';
 const db=getFirestore(initializeApp(firebaseConfig));
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 window.FB={
+ async buscarAcesso(id){const x=await getDoc(doc(db,'acesso',id));return x.exists()?x.data():null},
  async loadTaken(){const s=await getDocs(query(collection(db,'reservas'),where('dia','>=',hoje())));const t=new Set();s.forEach(d=>t.add(d.id));return t},
  async saveBooking(pedido,reservas){const ref=doc(collection(db,'pedidos')),b=writeBatch(db);
   b.set(ref,{...pedido,criadoEm:serverTimestamp()});
