@@ -1,0 +1,83 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // ---------- funções auxiliares ----------
+    function signedIn() { return request.auth != null; }
+    function hasUser() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)); }
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function active() { return hasUser() && me().ativo == true; }
+    function staff() { return active() && me().role in ['master', 'gerente', 'recepcionista', 'auxiliar', 'medico_casa']; }
+    function mgr() { return active() && me().role in ['master', 'gerente']; }
+    function isMaster() { return active() && me().role == 'master'; }
+    function volanteOk() { return active() && me().role == 'volante' && me().licenca == true; }
+
+    function pedidoValido(d) {
+      return d.keys().hasAll(['origem', 'status', 'criadoEm', 'plano', 'servicos', 'tutor', 'pacientes', 'aceiteLGPD'])
+        && d.status == 'pendente'
+        && d.servicos is list && d.servicos.size() > 0 && d.servicos.size() <= 6
+        && d.pacientes is list && d.pacientes.size() > 0 && d.pacientes.size() <= 6
+        && d.tutor is map && d.aceiteLGPD is map;
+    }
+
+    // ---------- usuários da equipe e médicos volantes ----------
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || mgr());
+      allow write: if mgr();
+    }
+
+    // ---------- pedidos de marcação ----------
+    // O público (cliente pelo link) só pode CRIAR. Nunca lê nem altera.
+    match /pedidos/{id} {
+      allow create: if pedidoValido(request.resource.data) && (
+          (request.resource.data.origem == 'link_cliente' && !signedIn())
+          || (request.resource.data.origem == 'volante' && volanteOk()
+              && request.resource.data.criadoPor == request.auth.uid)
+          || staff());
+      // O volante lê só os próprios pedidos. A equipe lê todos.
+      allow read: if staff() || (volanteOk() && resource.data.criadoPor == request.auth.uid);
+      allow update: if staff();
+      allow delete: if mgr();
+    }
+
+    // ---------- reservas: impedem marcação em duplicidade ----------
+    // O id do documento é a chave do horário (ex.: sala3_2026-12-28_14:30).
+    // Só dá para criar se ainda não existe; ninguém altera. Não guarda dados pessoais.
+    match /reservas/{chave} {
+      allow create: if request.resource.data.keys().hasOnly(['pedidoId', 'criadoEm'])
+        && request.resource.data.pedidoId is string;
+      allow read, update: if false;
+      allow delete: if staff();
+    }
+
+    // ---------- disponibilidade publicada para o site (sem nomes) ----------
+    match /disponibilidade/{dia} {
+      allow read: if true;
+      allow write: if staff();
+    }
+
+    // ---------- dados da clínica: somente equipe ----------
+    match /tutores/{id}   { allow read, write: if staff(); }
+    match /pacientes/{id} { allow read, write: if staff(); }
+    match /agenda/{id}    { allow read, write: if staff(); }
+    match /bloqueios/{id} { allow read, write: if staff(); }
+    match /mensagens/{id} { allow read, write: if staff(); }
+    match /lembretes/{id} { allow read, write: if staff(); }
+
+    // escalas: equipe lê tudo; o volante lê só a própria
+    match /escalas/{id} {
+      allow read: if staff() || (volanteOk() && resource.data.profissionalUid == request.auth.uid);
+      allow write: if mgr();
+    }
+
+    // registro de acesso: todos da equipe gravam, só o master lê
+    match /logs/{id} {
+      allow create: if staff();
+      allow read: if isMaster();
+      allow update, delete: if false;
+    }
+
+    // tudo o que não foi liberado acima é negado
+    match /{document=**} { allow read, write: if false; }
+  }
+}
