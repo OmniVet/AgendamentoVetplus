@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenda de planos de saúde pet</title>
+<meta name="claude:search" content="Protótipo de agendamento online para atendimentos veterinários por plano de saúde pet. A pessoa escolhe plano e serviços, preenche dados do tutor e do animal, lê orientações e escolhe um horário. Demonstração, nada é enviado.">
+<style>
+:root{--bg:#f4f8f7;--card:#fff;--ink:#16302d;--mut:#57706c;--line:#d5e3e0;--ac:#0f766e;--acink:#fff;--soft:#e3f2ef;--warn:#fff3d6;--warnink:#6b4a00}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1716;--card:#162422;--ink:#e6f2f0;--mut:#9db8b3;--line:#2b423e;--ac:#4cc9bb;--acink:#06201d;--soft:#1d3531;--warn:#3d3112;--warnink:#ffe4a3}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:1.45rem;line-height:1.25;margin:12px 0 6px}h2{font-size:1.05rem;margin:22px 0 8px}
+p{margin:6px 0}.mut{color:var(--mut);font-size:.92rem}
+.demo{background:var(--warn);color:var(--warnink);border-radius:8px;padding:8px 12px;font-size:.85rem}
+button,input,select{font:inherit;color:inherit}
+.plan{display:flex;align-items:center;gap:14px}.logo{flex:0 0 64px;width:64px;height:64px;border-radius:12px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700;color:var(--mut)}.logo img{width:100%;height:100%;object-fit:contain;padding:6px;box-sizing:border-box}
+.opt{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:8px 0;cursor:pointer}
+.opt[aria-pressed=true]{border:2px solid var(--ac);background:var(--soft);padding:13px}
+.opt b{display:block}.opt span{font-size:.9rem;color:var(--mut)}
+.pri,.sec{width:100%;border-radius:10px;padding:13px;margin-top:10px;cursor:pointer;border:1px solid var(--ac)}
+.pri{background:var(--ac);color:var(--acink);font-weight:600}.sec{background:none;color:var(--ac)}
+label{display:block;margin-top:12px;font-size:.9rem}
+input,select{width:100%;margin-top:4px;padding:11px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+.note{background:var(--soft);border-radius:10px;padding:12px;margin:10px 0}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.slots .opt{margin:0;padding:10px 0;text-align:center}.slots .opt[aria-pressed=true]{padding:9px 0}
+.price{display:block;color:#c2560a;font-size:1.15rem;margin-top:6px}
+@media (prefers-color-scheme:dark){.price{color:#ffa552}}
+.alerta{border-left:5px solid #c2560a;display:block}.alerta svg{float:right;margin:0 0 6px 10px}
+.chk{display:flex;gap:10px;align-items:flex-start}.chk input{width:20px;height:20px;flex:none;margin:2px 0}button:disabled{opacity:.5}
+.err{color:#c0392b;font-size:.9rem;min-height:1.2em}
+</style>
+</head>
+<body>
+<main>
+
+<div id="app"></div>
+</main>
+<script>
+const FONE='5585981715342',FONEF='(85) 98171-5342';
+const LOGOS={petlove:'',life:'',topup:'',care:'',plamev:''};/* logos: colar o endereço de imagem (data:) de cada plano; todas ficam numa caixa fixa de 64x64 */
+const logo=id=>`<span class="logo" aria-hidden="true">${LOGOS[id]?`<img src="${LOGOS[id]}" alt="">`:id==='life'?'DL':PLANOS.find(p=>p[0]===id)[1].split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()}</span>`;
+const PLANOS=[['petlove','Pet Love'],['life','Dog Life · Cat Life · Life Pet'],['topup','Top Up'],['care','Pet Care'],['plamev','Plamev']];
+const SERV=[
+{id:'micro',n:'Microchipagem',s:'Identificação do pet',dur:10,d:'Identificação do seu pet com um microchip.',only:'petlove'},
+{id:'vac',n:'Protocolo vacinal ou atualização do cartão vacinal',s:'Avaliação antes da vacina',dur:30,d:'Avalia se o paciente está bem para ser vacinado, orienta sobre a vacinação, monta o protocolo vacinal e explica a necessidade de cada item.',co:1},
+{id:'clin',n:'Consulta clínica geral',s:'Para uma queixa específica',dur:60,d:'Consulta voltada para uma doença ou queixa que o paciente esteja apresentando.',co:1},
+{id:'perio',n:'Avaliação periodontal (“retirada de tártaro”)',s:'Saúde dos dentes e gengivas',dur:30,co:1,d:'Na consulta explicamos como o procedimento é feito, os cuidados, se é preciso alguma medicação antes e os exames pré-anestésicos, que são indispensáveis.'},
+{id:'castra',n:'Avaliação para castração',s:'Antes da cirurgia',dur:40,co:1,d:'Na consulta explicamos como o procedimento é feito, os cuidados, se é preciso alguma medicação antes e os exames pré-anestésicos, que são indispensáveis.'},
+{id:'preop',n:'Consulta pré-operatória',s:'Antes da cirurgia',dur:40,co:1,only:'life',d:'Na consulta explicamos como o procedimento é feito, os cuidados, se é preciso alguma medicação antes e os exames pré-anestésicos, que são indispensáveis.'},
+{id:'onco',n:'Consulta oncológica',s:'Especialista · terças e quintas',dur:60,esp:1,d:'Explicamos os tumores e como é feito o diagnóstico, os exames, as medicações, como funciona a quimioterapia e quais as possibilidades de tratamento para o paciente.'},
+{id:'geri',n:'Consulta geriátrica (check-up do idoso)',s:'Especialista · terças e quintas',dur:40,esp:1,d:'Check-up especializado para pacientes idosos.'},
+{id:'volante',n:'Especialista volante',s:'Dermatologia, oftalmologia, nutrologia, endocrinologia, ortopedia',dur:0,req:1,d:'Estes especialistas têm agenda própria. Você nos informa os dias e horários em que consegue vir, e a clínica verifica com o especialista e confirma com você.'},
+{id:'us',n:'Ultrassom',s:'Agenda própria · horário a confirmar',dur:0,req:1,d:'O horário depende da agenda do profissional de imagem. Você informa o tipo de ultrassom e suas disponibilidades, e a clínica confirma.'},
+{id:'rx',n:'Raio-X',s:'Agenda própria · horário a confirmar',dur:0,req:1,d:'O horário depende da agenda do profissional de imagem. Você informa suas disponibilidades, e a clínica confirma. O exame de raio-X leva, em média, 15 minutos.'},
+{id:'ret',n:'Retorno de consulta clínica',s:'Segunda a sexta',dur:30,d:'É considerado retorno em até 30 dias corridos, sem custo. Nova queixa, sintoma diferente ou necessidade de novas atualizações contam como nova consulta, com o valor de uma consulta nova. Sem limite disponível no plano, será cobrado o valor particular.'},
+{id:'retesp',n:'Retorno com especialista',s:'Terças e quintas',dur:30,d:'Para explicar exames, reavaliar o paciente, atualizar a prescrição, ajustar dose ou tirar dúvidas sobre o caso. Pode ser online ou presencial. Vale até 30 dias da consulta; depois disso, é uma nova consulta.'}];
+const VAR=' (média)';
+function price(s){if(s.req)return 'Valor informado pela clínica';if(s.id==='ret')return 'R$ 0,00 (retorno em até 30 dias)';if(st.plan==='plamev')return 'R$ 0,00 (sem coparticipação)';if(st.plan==='life')return 'Em geral, sem coparticipação';if(st.plan!=='petlove')return 'Sem coparticipação na clínica';return s.id==='micro'?'R$ 0,00':s.co?'R$ 35 a R$ 40'+VAR:s.esp?'R$ 70 a R$ 85'+VAR:'R$ 50 a R$ 55'+VAR}
+const LIMITE='<div class="note"><b>Antes de agendar, confira o seu plano 💚</b><p>Pedimos que você verifique se ainda há limite disponível para o serviço escolhido. Essa consulta é de responsabilidade do tutor.</p><p>Como o horário fica reservado exclusivamente para o seu pet, caso não haja limite disponível, o atendimento será cobrado como particular.</p><p>Os prestadores de alguns serviços (como especialistas e imagem) são específicos de cada plano, e por isso não conseguimos chamar um prestador particular para realizar um serviço do plano. Se o serviço não estiver disponível no seu plano, ele é feito de forma particular, com o valor informado pela clínica. Também não é possível aguardar a liberação do plano para realizar o atendimento. Agradecemos a compreensão 💚</p></div>';
+const CHEGADA='<div class="note"><b>Horário de chegada ⏰</b><p>Chegue 10 minutos antes do horário marcado. A tolerância é de até 10 minutos após o horário marcado, para garantirmos o seu atendimento e o dos próximos pacientes.</p></div>';
+const multi=()=>st.sel.length&&st.sel.every(x=>x==='vac'||x==='micro');
+const pets=()=>multi()?st.n||1:1;
+const sf=i=>i?'_'+i:'';
+const CANCELA='<div class="note"><b>Cancelamento</b><p>Se precisar cancelar, avise com pelo menos 24 horas úteis de antecedência, dentro do horário de funcionamento da clínica. Cancelamentos fora desse prazo podem gerar multa.</p></div>';
+const MUZZLE_SVG='<svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Cachorro com focinheira" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 22 8 10l12 5M50 22l6-12-12 5"/><circle cx="32" cy="28" r="17"/><circle cx="25" cy="24" r="1.6" fill="currentColor"/><circle cx="39" cy="24" r="1.6" fill="currentColor"/><rect x="21" y="30" width="22" height="17" rx="6" fill="#c2560a" fill-opacity=".25" stroke="#c2560a"/><path d="M26 30v17M32 30v17M38 30v17M21 38h22" stroke="#c2560a" stroke-width="1.6"/><path d="M15 27h6M43 27h6" stroke="#c2560a"/></svg>';
+const RACAS=/\b(pit ?bull|pitbull|staff\w*|american bully|bully|rott?weiler|rottweiller|fila( brasileiro)?|dogo( argentino)?|cane corso|dober\w*)\b/;
+const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function focinhoMotivo(i){const k=sf(i),f=st.f;if(f['especie'+k]!=='Cão')return '';const m=[];
+ const t=f['temp'+k];if(t==='Arisco'||t==='Reativo ou não gosta de outros animais')m.push('o temperamento é '+(t==='Arisco'?'arisco':'reativo ou o pet não gosta de outros animais'));
+ if(parseFloat(String(f['peso'+k]).replace(',','.'))>10)m.push('o peso é acima de 10 kg');
+ if(RACAS.test(norm(f['raca'+k])))m.push('a raça (pit bull, rottweiler e raças semelhantes) exige esse cuidado');
+ return m.length?'Isso vale porque '+m.join(' e '):''}
+const FOC='<div class="note"><b>Focinheira 🐕</b><p>Cães com mais de 10 kg, de raças como pit bull, rottweiler e semelhantes (American Staffordshire, Staffordshire Bull Terrier, American Bully, Fila Brasileiro, Dogo Argentino, Cane Corso e Doberman) devem vir <b>obrigatoriamente com focinheira</b>. O mesmo vale para cães <b>ariscos, potencialmente ariscos, reativos ou que não gostam de outros animais</b>, ou com risco de morder ou causar acidente. Para cães <b>muito medrosos</b>, o ideal também é vir com focinheira, porque o medo pode levar à reação e machucar pessoas ou outros animais. Isso vale inclusive para a microchipagem. Como recebemos outros animais e pessoas, essa regra protege a todos. Mesmo um cão calmo pode ser provocado por outro animal, e todos precisam estar bem cuidados.</p><p>A clínica não se responsabiliza por colocar a focinheira nem por acidentes: isso é de responsabilidade única e integral do tutor.</p></div>';
+const CAT='<div class="note"><b>Gatos 🐈</b><p>Gatos devem vir em caixa de transporte, com uma mantinha. Isso protege o seu gato e os outros animais da sala de espera.</p></div>';
+const dur=()=>SERV.filter(x=>has(x.id)).reduce((a,x)=>a+(x.id==='vac'?Math.min(60,30+10*(pets()-1)):x.id==='micro'?10+5*(pets()-1):x.dur),0);
+const spec=()=>SERV.some(x=>(x.esp||x.id==='retesp')&&has(x.id));
+const REQ=id=>{const x=SERV.find(v=>v.id===id);return x&&x.req};
+const isReq=()=>st.sel.some(REQ);
+const mix=()=>isReq()&&st.sel.some(x=>!REQ(x));
+const isRet=()=>has('ret')||has('retesp');
+const plus=(d,n)=>{const x=new Date(d+'T00:00');x.setDate(x.getDate()+n);return iso(x)};
+let st={step:0,plan:null,sel:[],f:{},date:'',time:''};
+const app=document.getElementById('app');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const has=id=>st.sel.includes(id);
+const planName=()=>PLANOS.find(p=>p[0]===st.plan)[1];
+const servs=()=>SERV.filter(s=>st.plan==='plamev'?['onco'].includes(s.id):st.plan==='life'?['onco','geri','clin','preop','vac','volante','us','rx'].includes(s.id):(st.plan==='topup'||st.plan==='care')?['clin','perio','castra','volante','us','rx'].includes(s.id):!s.only||s.only===st.plan);
+function copay(){const any=SERV.some(x=>has(x.id)&&x.id!=='micro'&&x.id!=='ret'&&!x.req);
+ if(st.plan==='life'&&any)return '<div class="note"><b>Sobre a coparticipação:</b> em geral os atendimentos do Dog Life, Cat Life e Life Pet não têm coparticipação, mas alguns serviços podem ter. O valor, se houver, é conferido no momento do pagamento na clínica.</div>';
+ return st.plan==='petlove'&&any?'<div class="note"><b>Sobre a coparticipação:</b> os valores são uma média e podem ficar um pouco acima ou abaixo, conforme as regras do plano. O valor exato é confirmado na clínica, no atendimento, e pago diretamente lá.</div>':''}
+const REAL=true;
+const ROOM={micro:'coleta',vac:'sala2',clin:'sala2',ret:'sala2',perio:'sala1',castra:'sala1',preop:'sala1',onco:'sala1',geri:'sala1',reto:'sala1',rx:'sala4',us:'sala4'};
+const roomOf=()=>ROOM[st.sel[0]]||'sala2';
+const blockIds=(date,time,n)=>{const out=[],a=+time.slice(0,2)*60+ +time.slice(3),c=Math.max(1,Math.ceil(n/30));for(let i=0;i<c;i++){const m=a+30*i;out.push(roomOf()+'_'+date+'_'+String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'))}return out};
+function go(n){st.step=n;render();scrollTo(0,0);if(n===4&&window.FB)window.FB.loadTaken().then(t=>{st.taken=t;render()}).catch(()=>{})}
+function toggle(id){st.agree=false;has(id)?st.sel=st.sel.filter(x=>x!==id):st.sel.push(id);st.date=st.time='';render()}
+const card=s=>`<button type="button" class="opt" aria-pressed="${has(s.id)}" onclick="toggle('${s.id}')"><b>${has(s.id)?'✓ ':''}${s.n}</b><span>${s.s}</span>${has(s.id)?`<strong class="price">${price(s)}</strong><p>${s.d}</p>`:''}</button>`;
+const inp=(k,t,type='text',req=true,extra='')=>`<label>${t}<input name="${k}" type="${type}" value="${esc(st.f[k])}" ${req?'required':''} ${extra}></label>`;
+const sel=(k,t,o)=>`<label>${t}<select name="${k}" required><option value="">Selecione</option>${o.map(x=>`<option ${st.f[k]===x?'selected':''}>${x}</option>`).join('')}</select></label>`;
+function ageDays(i){const f=st.f,k=sf(i);if(f['nasc'+k])return (Date.now()-new Date(f['nasc'+k]+'T00:00'))/864e5;const v=f['idade'+k];if(!v)return null;return v*({dias:1,meses:30,anos:365}[f['un'+k]]||365)}
+function petForm(i){const k=sf(i);return `<h2>${pets()>1?'Paciente '+(i+1):'Paciente'}</h2>${inp('pet'+k,'Nome e sobrenome do pet')}${sel('especie'+k,'Espécie',['Cão','Gato','Outra'])}${inp('raca'+k,'Raça')}${inp('peso'+k,'Peso aproximado (kg)','number',true,'min="0" step="0.1" inputmode="decimal"')}${sel('temp'+k,'Temperamento',['Dócil','Muito medroso','Arisco','Reativo ou não gosta de outros animais'])}${inp('idade'+k,'Idade','number',false,'min="0"')}${sel('un'+k,'Idade em',['anos','meses','dias']).replace(' required','')}${inp('nasc'+k,'Ou data de nascimento, se souber','date',false,`max="${iso(new Date())}"`)}<label>Foto do paciente<input type="file" name="foto${k}" accept="image/*" ${st.ph&&st.ph[i]?'':'required'} onchange="st.ph=st.ph||{};st.ph[${i}]=this.files[0]"></label>${st.ph&&st.ph[i]?'<p class="mut">✓ '+esc(st.ph[i].name)+' (escolha outra para trocar)</p>':''}`}
+const CLIENTES=[{cpf:'11122233344',cpfF:'111.222.333-44',tel4:'4321',tutor:'Maria Souza Lima',tel:'(85) 98877-4321',email:'maria@exemplo.com',end:'Rua das Flores, 100, Fortaleza',prof:'Professora',origem:'Plano de saúde',pets:[{id:1,pet:'Thor Souza Lima',especie:'Cão',raca:'Golden Retriever',peso:'28',temp:'Dócil',nasc:'2019-03-10'},{id:2,pet:'Mel Souza Lima',especie:'Gato',raca:'SRD',peso:'4',temp:'Muito medroso',nasc:'2021-06-01'}]},{cpf:'55566677788',cpfF:'555.666.777-88',tel4:'1234',tutor:'João Pedro Alves',tel:'(85) 99911-1234',email:'joao@exemplo.com',end:'Av. do Mar, 50, Fortaleza',prof:'Engenheiro',origem:'Indicação',pets:[{id:3,pet:'Pipoca Alves',especie:'Cão',raca:'Shih Tzu',peso:'6',temp:'Arisco',nasc:'2020-11-20'}]}];
+const formOk=()=>st.mode==='novo'||(st.mode==='cli'&&st.cli);
+function chooseMode(m){st.mode=m;st.cli=null;st.err='';st.slotIds=[];render()}
+function lookup(e){e.preventDefault();const d=new FormData(e.target),cpf=String(d.get('lcpf')).replace(/\D/g,''),t4=String(d.get('lt4')).replace(/\D/g,'');st.tries=st.tries||0;
+ if(st.tries>=3){st.err='Muitas tentativas. Fale com a clínica para atualizar o seu cadastro.';return render()}
+ const c=CLIENTES.find(x=>x.cpf===cpf&&x.tel4===t4);
+ if(!c){st.tries++;st.err='Não encontramos um cadastro com esses dados. Confira o CPF e os 4 últimos números do telefone, ou escolha "Primeira vez na clínica".';return render()}
+ st.cli=c;st.tries=0;st.err='';st.f.tutor=c.tutor;st.f.cpf=c.cpfF;st.f.tel=c.tel;st.f.email=c.email;st.f.end=c.end;st.f.prof=c.prof;st.f.origem=c.origem;st.f.lgpd='on';st.slotIds=[];st.n=1;render()}
+function applySlots(prev,ids){const pl=st.cli.pets;st.ph=st.ph||{};
+ if(!ids.length){const k=sf(0);['pet','especie','raca','peso','temp','nasc','idade','un'].forEach(f=>st.f[f+k]='');delete st.ph[0]}
+ ids.forEach((id,i)=>{if(prev[i]===id)return;const k=sf(i),p=pl.find(x=>x.id===id);['pet','especie','raca','peso','temp','nasc','idade','un'].forEach(f=>{st.f[f+k]=p?(p[f]||''):''});if(p)st.ph[i]={name:'foto já cadastrada'};else delete st.ph[i]});
+ st.n=Math.max(ids.length,1);st.slotIds=ids;st.date=st.time='';render()}
+function pickPet(id){const f=document.querySelector('form');if(f)save(f);const prev=(st.slotIds||[]).slice();let ids=prev.slice();
+ if(multi())ids=ids.includes(id)?ids.filter(x=>x!==id):[...ids,id];else ids=ids.includes(id)?[]:[id];applySlots(prev,ids)}
+function cliBox(){if(REAL)return '';if(st.mode!=='cli')return `<button type="button" class="sec" onclick="chooseMode('cli')">Já sou cliente: buscar meu cadastro</button>`;
+ const ids=st.slotIds||[],c=st.cli;
+ return `<div class="note"><b>Olá, ${esc(c.tutor.split(' ')[0])}! Encontramos o seu cadastro.</b><p>Confira os dados abaixo e escolha para qual pet é o atendimento${multi()?' (pode escolher mais de um)':''}. O seu consentimento da LGPD já está registrado.</p></div><h2>Para qual pet?</h2>${c.pets.map(p=>`<button type="button" class="opt" aria-pressed="${ids.includes(p.id)}" onclick="pickPet(${p.id})"><b>${ids.includes(p.id)?'✓ ':''}${esc(p.pet)}</b><span>${esc(p.especie)} · ${esc(p.raca)}</span></button>`).join('')}<button type="button" class="opt" aria-pressed="${ids.includes(0)}" onclick="pickPet(0)"><b>${ids.includes(0)?'✓ ':''}+ Incluir animal novo</b><span>Um pet que ainda não veio à clínica: você preenche os dados dele</span></button>${ids.length?'':'<p class="err">Escolha o pet para continuar.</p>'}`}
+const VOLS=[{id:'v1',n:'Dra. Monique',esp:'Dermatologia',sala:'Sala 3',dias:[1,5],a:14,b:18},{id:'v2',n:'Dr. Frederico',esp:'Ultrassom',sala:'Sala 4',dias:[2],a:9,b:14},{id:'v3',n:'Ortopedista (exemplo)',esp:'Ortopedia',sala:'Sala 3',dias:[3],a:14,b:18}];
+const DW=['dom','seg','ter','qua','qui','sex','sáb'],fdv=d=>d.split('-').reverse().join('/');
+const hv=x=>[...x].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);
+function vdays(v){const out=[],now=new Date();for(let i=0;i<28;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i),dt=iso(d);if(!v.dias.includes(d.getDay()))continue;const sl=[];for(let m=v.a*60;m+30<=v.b*60;m+=30){const t=String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(i===0&&m<=now.getHours()*60+now.getMinutes())continue;if(hv(dt+t+v.id)%4===0)continue;if((st.vtaken||[]).includes(v.id+dt+t))continue;sl.push(t)}if(sl.length)out.push({dt,d,sl})}return out}
+const vol=()=>VOLS.find(x=>x.id===st.vol);
+function vlogin(e){e.preventDefault();st.vol=new FormData(e.target).get('vp');st.vday='';st.vreqs=st.vreqs||[];go(21)}
+function vpick(dt,t){st.vday=dt;st.vslot=t;go(22)}
+function vsend(e){e.preventDefault();save(e.target);const f=st.f,v=vol(),m=document.getElementById('err');
+ if(f.vtel.replace(/\D/g,'').length<10)return m.textContent='Informe o telefone do tutor com DDD.';
+ st.vtaken=st.vtaken||[];st.vtaken.push(v.id+st.vday+st.vslot);(st.vreqs=st.vreqs||[]).push({dt:st.vday,t:st.vslot,sala:v.sala,pet:f.vpet,tutor:f.vtut,status:'Aguardando confirmação da clínica'});
+ ['vtut','vtel','vpet','vesp','vraca','vpeso','vtemp','vmot'].forEach(k=>delete st.f[k]);go(23)}
+const todos=()=>[...Array(pets()).keys()];
+function addPet(n){save(document.querySelector('form'));st.n=pets()+n;st.date=st.time='';render()}
+function save(form){new FormData(form).forEach((v,k)=>{if(typeof v==='string')st.f[k]=v.trim()})}
+function submitData(e){e.preventDefault();save(e.target);const m=document.getElementById('err');
+ if(st.mode==='cli'&&!(st.slotIds||[]).length)return m.textContent='Escolha o pet para continuar.';
+ if(st.f.cpf.replace(/\D/g,'').length!==11)return m.textContent='O CPF precisa ter 11 números.';
+ for(const i of todos()){const a=ageDays(i),nome=st.f['pet'+sf(i)];
+  if(a===null)return m.textContent='Informe a idade ou a data de nascimento de '+nome+'.';
+  if(has('micro')&&a<45)return m.textContent=nome+': fazemos a microchipagem a partir de 45 dias de vida. Aguarde essa idade ou retire esse pet ou serviço.';}
+ if(isRet()&&plus(st.f.ant,30)<iso(new Date()))return m.textContent='Já passaram 30 dias: volte e marque uma nova consulta.';
+ st.date=st.time='';go(3)}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const DIAS=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function regra(){let d=null;SERV.filter(x=>has(x.id)).forEach(x=>{const z=(x.esp||x.id==='retesp')?[2,4]:(x.id==='clin'||x.id==='ret')?[1,2,3,4,5]:null;if(z)d=d?d.filter(v=>z.includes(v)):z});return d}
+const wins=w=>w===0?[]:w===6?[[8,12]]:[[8,12],[14,18]];
+function gen(date,ws){const out=[],n=dur()||30,step=spec()?60:30,last=(st.sel.includes('clin')?17:17.5)*60;ws.forEach(([a,b])=>{for(let m=a*60;(b===18?true:m+n<=b*60)&&m<=last;m+=step){const t=String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');if(new Date(date+'T'+t)>new Date())out.push(t)}});return out}
+const rwins=()=>spec()?[[8,12],[14,16]]:[[8,12],[14,18]];
+function slots(date){const w=new Date(date+'T00:00').getDay(),d=regra();const l=!d?gen(date,wins(w)):d.includes(w)?gen(date,rwins()):[];return st.taken?l.filter(t=>blockIds(date,t,dur()||30).every(id=>!st.taken.has(id))):l}
+const diasTxt=()=>{const d=regra();return d?(d.length?d.map(v=>DIAS[v]+'s').join(', ').replace(/, ([^,]*)$/,' e $1')+', das '+rwins().map(([a,b])=>a+'h às '+b+'h').join(' e das '):''):'segunda a sexta, 8h–12h e 14h–18h; sábado, 8h–12h'};
+const fmt=d=>d.split('-').reverse().join('/');
+function setDate(v){st.date=v;st.time='';render()}
+function render(){
+ let h='';const back=n=>`<button type="button" class="sec" onclick="go(${n})">Voltar</button>`;
+ if(st.step===0)h=`<h1>Olá! Bem-vindo(a) à nossa agenda de atendimentos por plano de saúde pet</h1><p class="mut">Para marcar um atendimento, escolha o plano do seu pet.</p><div class="note"><b>É rápido, em 4 passos</b><p>1. Escolha o plano e o serviço.<br>2. Informe os dados do tutor e do pet.<br>3. Leia as orientações e escolha o dia e o horário.<br>4. Confira e confirme. Você não precisa criar senha.</p><p class="mut">Seus dados ficam protegidos e são usados só para o seu atendimento.</p></div>`+PLANOS.map(p=>`<button type="button" class="opt plan" onclick="if(st.plan!=='${p[0]}'){st.sel=[];st.plan='${p[0]}'}go(1)">${logo(p[0])}<b>${p[1]}</b></button>`).join('')+(REAL?'':'<h2>Acesso profissional</h2><button type="button" class="opt" onclick="go(20)"><b>Sou médico veterinário volante</b><span>Pedir sala para atender o meu paciente</span></button>')+'<h2>Já tem um pedido de exame?</h2><button type="button" class="opt" onclick="go(7)"><b>Solicitação de exames externos</b><span>Pedido feito por veterinário de fora da clínica</span></button>';
+ if(st.step===1)h=`<h1>Quais serviços você deseja?</h1><p class="mut">${planName()} · pode marcar mais de um</p>${st.plan==='plamev'?'<p class="mut">Pela Plamev, atendemos somente oncologia.</p>':''}${servs().map(card).join('')}${copay()}${LIMITE}${mix()?'<p class="err">Especialista volante, ultrassom e raio-X têm agenda própria. Marque-os em um pedido separado dos demais serviços.</p>':''}<button class="pri" ${st.sel.length&&!mix()?'':'disabled'} onclick="go(2)">Continuar</button>${back(0)}`;
+ if(REAL&&st.step===2&&!st.mode)st.mode='novo';
+ if(st.step===2&&!st.mode)h=`<h1>Seus dados</h1><p class="mut">Você já foi atendido(a) por nós?</p><button type="button" class="opt" onclick="chooseMode('novo')"><b>Primeira vez na clínica</b><span>Preencha os dados do tutor e do pet</span></button><button type="button" class="opt" onclick="chooseMode('cli')"><b>Já sou cliente</b><span>Encontramos o seu cadastro e você não precisa digitar tudo de novo</span></button>${back(1)}`;
+ if(st.step===2&&st.mode==='cli'&&!st.cli)h=`<h1>Já sou cliente</h1><p class="mut">Para proteger os seus dados, confirme duas informações do cadastro.</p><form onsubmit="lookup(event)"><label>CPF do responsável<input name="lcpf" required inputmode="numeric" autocomplete="off"></label><label>Últimos 4 números do telefone cadastrado<input name="lt4" required inputmode="numeric" maxlength="4" autocomplete="off"></label><p class="err" role="alert">${esc(st.err||'')}</p><div class="note"><p>Usamos essas informações só para localizar o seu cadastro.</p><p class="mut">Para testar a demonstração: CPF 111.222.333-44 e final 4321, ou CPF 555.666.777-88 e final 1234.</p></div><button class="pri">Buscar meu cadastro</button></form><button type="button" class="sec" onclick="chooseMode(null)">Voltar</button>`;
+ if(st.step===2&&formOk())h=`<h1>Seus dados</h1>${cliBox()}<form onsubmit="submitData(event)"><h2>Tutor</h2>${inp('tutor','Nome completo')}${inp('cpf','CPF do responsável pelo plano','text',true,'inputmode="numeric"')}${inp('tel','Telefone','tel')}${inp('email','E-mail','email')}${inp('end','Endereço residencial')}${inp('prof','Profissão')}${sel('origem','Onde nos conheceu?',['Plano de saúde','Google','Instagram','Indicação','Outro'])}
+ ${(st.mode==='cli'&&!(st.slotIds||[]).length)?'':todos().map(petForm).join('')}${has('ret')||has('retesp')?inp('ant','Data da consulta anterior','date',true,`max="${iso(new Date())}"`):''}${has('retesp')?sel('modo','Como prefere o retorno?',['Presencial','Online']):''}${multi()?`<button type="button" class="sec" onclick="addPet(1)">+ Adicionar outro pet</button>${pets()>1?'<button type="button" class="sec" onclick="addPet(-1)">Remover o último pet</button>':''}`:''}
+ <div class="note"><b>Seus dados e a LGPD</b><p>Respeitamos a Lei Geral de Proteção de Dados. As informações do tutor e do pet serão usadas apenas para o agendamento e o atendimento.</p><label class="chk"><input type="checkbox" name="lgpd" required ${st.f.lgpd?'checked':''}> Autorizo esse uso e declaro que as informações são verdadeiras.</label></div><p class="err" id="err" role="alert"></p><button class="pri">Continuar</button></form>${back(1)}${REAL?'':'<button type="button" class="sec" onclick="chooseMode(null)">Trocar: primeira vez ou já sou cliente</button>'}`;
+ if(st.step===3){const f=st.f;h='<h1>Sobre o seu atendimento</h1>'+SERV.filter(x=>has(x.id)).map(x=>`<div class="note"><b>${x.n}</b><strong class="price">${price(x)}${pets()>1?' por pet':''}</strong><p>${x.d}</p></div>`).join('')+'<h2>Orientações importantes</h2>';
+  todos().forEach(i=>{const k=sf(i),nome=esc(f['pet'+k]),why=focinhoMotivo(i);
+   if(why)h+=`<div class="note alerta">${MUZZLE_SVG}<b>Focinheira obrigatória para ${nome}</b><p>${why}. Ela deve vir colocada desde a chegada${has('micro')?', inclusive para a microchipagem':''}.</p><p>A clínica não se responsabiliza por colocar a focinheira nem por acidentes: é responsabilidade única e integral do tutor.</p></div>`;
+   else if(f['temp'+k]!=='Dócil'&&f['especie'+k]!=='Gato')h+=`<div class="note"><b>Para o conforto de ${nome}:</b> traga uma mantinha. ${f['especie'+k]==='Cão'?'Se o medo puder deixá-lo reativo e machucar pessoas ou outros animais, o ideal é vir com focinheira.':''}</div>`;
+   if(f['especie'+k]==='Gato')h+=`<div class="note"><b>Para o conforto e a segurança de ${nome}:</b> gatos devem vir em caixa de transporte, com uma mantinha.</div>`;
+   if(f['especie'+k]==='Gato'&&['Arisco','Reativo ou não gosta de outros animais'].includes(f['temp'+k]))h+=`<div class="note alerta"><b>Gato arisco ou reativo: ${nome}</b><p>Em gatos ariscos ou reativos, pode ser necessária medicação para sedação. Se não for possível realizar o atendimento com segurança, não o faremos: não colocamos a nossa equipe em risco por um animal arisco.</p></div>`});
+  if(has('micro'))h+=`<div class="note"><b>Sobre a microchipagem</b><p>É um procedimento rápido, de 5 a 10 minutos, e bem tolerado. Pode causar um leve desconforto, como o de uma injeção.</p><p>Pode ser feita mesmo que o pet esteja em tratamento.</p><p>Indicamos a partir dos 45 dias de vida. Ainda que o plano informe a possibilidade de fazer antes, por cuidado com o seu filhote preferimos aguardar essa idade.</p><p>Depois da microchipagem, o plano tende a ser ativado e o pet já pode começar os atendimentos.</p></div>`;
+  const extra=servs().filter(s=>s.id==='clin'||s.id==='vac');
+  if(has('onco'))h+=`<div class="note"><b>Para a consulta oncológica, traga:</b><p>Todos os exames ligados à suspeita: citologia, histopatológico, tomografia, ressonância, raio-X, ultrassom, eletrocardiograma e pressão, se tiver.</p><p>As receitas dos medicamentos e tratamentos recentes.</p><p>Isso ajuda o médico a avaliar o caso como um todo.</p></div>`;
+  h+=`${extra.length?'<h2>'+(has('micro')?'Deseja aproveitar o plano depois da microchipagem?':'Deseja incluir mais alguma consulta?')+'</h2>':''}${extra.map(card).join('')}${copay()}<h2>Regras da clínica</h2>${todos().some(i=>st.f['especie'+sf(i)]==='Cão')?FOC:''}${todos().some(i=>st.f['especie'+sf(i)]==='Gato')?CAT:''}${CHEGADA}${CANCELA}${LIMITE}<label class="chk"><input type="checkbox" ${st.agree?'checked':''} onchange="st.agree=this.checked;document.getElementById('seg').disabled=!this.checked"> Li e concordo com as informações e regras acima.</label><button class="pri" id="seg" ${st.agree?'':'disabled'} onclick="go(4)">Escolher horário</button><button class="sec" onclick="go(1)">Ver todos os serviços</button>${back(2)}`}
+ if(st.step===4&&isReq())h=reqForm();
+ if(st.step===4&&!isReq()){let max=iso(new Date(Date.now()+60*864e5));if(isRet()&&plus(st.f.ant,30)<max)max=plus(st.f.ant,30);const d=regra(),DS=['dom','seg','ter','qua','qui','sex','sáb'];
+  const list=[],c=new Date();for(let k=0;k<70;k++){const ds=iso(new Date(c.getFullYear(),c.getMonth(),c.getDate()+k));if(ds>max)break;if(slots(ds).length)list.push(ds)}
+  const n=st.more||12;
+  h=`<h1>Escolha o dia e o horário</h1>`+(d&&!d.length?'<div class="note">Esses serviços não têm um dia em comum. Volte e marque-os em pedidos separados.</div>':`<p class="mut">Tempo reservado: ${dur()} minutos${isRet()?' · Retorno até '+fmt(max):''}</p><h2>Dias disponíveis pelo plano</h2>${list.length?`<div class="slots" style="grid-template-columns:repeat(3,1fr)">${list.slice(0,n).map(ds=>`<button type="button" class="opt" aria-pressed="${st.date===ds}" onclick="setDate('${ds}')">${DS[new Date(ds+'T00:00').getDay()]}<br>${ds.slice(8)}/${ds.slice(5,7)}</button>`).join('')}</div>${list.length>n?'<button type="button" class="sec" onclick="st.more=(st.more||12)+12;render()">Ver mais dias</button>':''}`:'<p class="err">Não há dias liberados neste período.</p>'}`);
+  if(st.date&&list.includes(st.date)){const ok=slots(st.date),of=[ok.find(t=>t<'12:00'),ok.find(t=>t>='14:00')].filter(Boolean);
+   h+=`<h2>Horário livre em ${fmt(st.date)}${spec()?' (a confirmar)':''}</h2><div class="slots">${of.map(t=>`<button type="button" class="opt" aria-pressed="${st.time===t}" onclick="st.time='${t}';render()">${t}</button>`).join('')}</div><p class="mut">Mostramos o primeiro horário livre da manhã e da tarde. Quando um é ocupado, o próximo é liberado para o cliente seguinte.</p>`}
+  h+=`<div class="note">Pelo plano de saúde, este atendimento é realizado ${regra()?'às ':''}${diasTxt()}. Esses são os horários que a clínica libera para os planos, e não o horário completo de funcionamento. Para outros dias e horários, é possível agendar uma consulta <b>particular</b>: fale com a clínica.</div>${copay()}<button class="pri" ${st.time&&st.sel.length?'':'disabled'} onclick="go(5)">Revisar pedido</button>${back(3)}`}
+ if(st.step===5){const f=st.f;h=`<h1>Confira o agendamento</h1><div class="note"><p><b>Plano:</b> ${planName()}</p><p><b>Serviços:</b> ${SERV.filter(s=>has(s.id)).map(s=>s.n).join(', ')}</p><p><b>Valores:</b><br>${SERV.filter(s=>has(s.id)).map(s=>s.n+': <strong style="color:#c2560a">'+price(s)+(pets()>1?' por pet':'')+'</strong>').join('<br>')}</p>${has('retesp')?'<p><b>Retorno:</b> '+esc(f.modo)+'</p>':''}${isReq()?reqResumo():'<p><b>Quando:</b> '+fmt(st.date)+' às '+st.time+'</p>'}<p><b>Tutor:</b> ${esc(f.tutor)} · ${esc(f.tel)}</p><p><b>${pets()>1?'Pacientes':'Paciente'}:</b> ${todos().map(i=>esc(f['pet'+sf(i)])+' ('+esc(f['especie'+sf(i)])+', '+esc(f['raca'+sf(i)])+')').join('; ')}</p>${isReq()?'':'<p><b>Tempo reservado:</b> '+dur()+' minutos</p>'}</div>${copay()}<p class="err" id="cerr" role="alert"></p><button class="pri" onclick="confirmar(this)">Confirmar agendamento</button>${back(4)}`}
+ if(st.step===6)h=`<h1>Agradecemos por finalizar o seu cadastro 💚</h1><p>Recebemos o seu pedido. ${isReq()?'A clínica vai enviar as suas opções ao profissional e confirmar o horário com você.':'A clínica vai conferir e confirmar o seu horário.'}</p><p>Agora é só aguardar. Estamos ansiosos para atender você e o seu pet. Até logo!</p>${CHEGADA}${CANCELA}<button class="pri" onclick="st={step:0,plan:null,sel:[],f:{},date:'',time:''};go(0)">Fazer outro agendamento</button>`;
+ if(st.step===7)h=`<h1>Solicitação de exames externos</h1><p class="mut">Para pedidos feitos por veterinários de fora da clínica.</p><form onsubmit="exame(event)">${sel('xplano','Plano de saúde',PLANOS.map(p=>p[1]))}<label>Qual é o exame?<select name="xtipo" required onchange="tipo(this.value)"><option value="">Selecione</option><option value="sangue">Exame de sangue</option><option value="img">Ultrassom</option><option value="rx">Raio-X</option><option value="fezes">Exame de fezes</option><option value="urina">Exame de urina</option><option value="pele">Exame de pele</option><option value="nao">Tomografia</option><option value="av">Endoscopia</option></select></label><div id="aviso"></div><div id="resto" hidden>${inp('xnome','Quais exames estão escritos no pedido?')}${inp('xvet','Nome do veterinário que pediu')}${inp('xcrmv','CRMV do veterinário')}${inp('xdata','Data do pedido','date',true,`max="${iso(new Date())}"`)}<label>Foto ou PDF do pedido<input type="file" accept="image/*,application/pdf" multiple required></label><p class="mut">O pedido precisa ter nome e CRMV do veterinário, exames descritos com clareza e no máximo 30 dias corridos. A clínica confere antes de confirmar.</p><p class="err" id="err" role="alert"></p><button class="pri">Enviar pedido</button></div></form>${back(0)}`;
+ if(st.step===8)h=`<h1>Pedido enviado</h1><p>Recebemos os dados do seu pedido. Para a clínica conferir, envie agora a foto ou o PDF do pedido pelo WhatsApp: <a href="https://wa.me/${FONE}" target="_blank" rel="noopener">${FONEF}</a>. Entraremos em contato.</p><button class="pri" onclick="go(0)">Voltar ao início</button>`;
+ if(st.step===20)h=`<h1>Acesso do médico veterinário</h1><p class="mut">Aqui você pede horário nas salas liberadas para você. Você não vê a agenda da clínica nem os atendimentos de outros médicos.</p><form onsubmit="vlogin(event)"><label>Profissional (demonstração)<select name="vp" required>${VOLS.map(v=>`<option value="${v.id}">${v.n} · ${v.esp}</option>`).join('')}</select></label><label>Senha<input type="password" autocomplete="off" placeholder="Na demonstração, qualquer senha"></label><button class="pri">Entrar</button></form><button type="button" class="sec" onclick="go(0)">Voltar ao início</button>`;
+ if(st.step===21){const v=vol(),D=vdays(v),sel=D.find(x=>x.dt===st.vday);h=`<h1>Olá, ${esc(v.n)}</h1><p class="mut">${v.esp} · ${v.sala} · atende às ${v.dias.map(d=>DW[d]).join(' e ')}, das ${v.a}h às ${v.b}h</p><div class="note"><b>Só os seus horários livres</b><p>Aparecem apenas os horários livres da sua sala. Os atendimentos de outros médicos e os dados de outros clientes não são exibidos.</p></div><h2>Escolha o dia</h2><div class="slots">${D.map(x=>`<button type="button" class="opt" aria-pressed="${st.vday===x.dt}" onclick="st.vday='${x.dt}';render()">${DW[x.d.getDay()]} ${fdv(x.dt).slice(0,5)}</button>`).join('')||'<p class="mut">Nenhum horário livre nas próximas 4 semanas. Fale com a clínica.</p>'}</div>${sel?`<h2>Horários livres em ${fdv(sel.dt)}</h2><div class="slots">${sel.sl.map(t=>`<button type="button" class="opt" onclick="vpick('${sel.dt}','${t}')">${t}</button>`).join('')}</div>`:''}<h2>Meus pedidos</h2>${(st.vreqs||[]).filter(x=>true).map(x=>`<div class="note"><b>${fdv(x.dt)} às ${x.t} · ${x.sala}</b><p>${esc(x.pet)} · tutor ${esc(x.tutor)}</p><p class="mut">${x.status}</p></div>`).join('')||'<p class="mut">Você ainda não fez pedidos.</p>'}<h2>Compartilhar</h2><button type="button" class="sec" onclick="navigator.clipboard&&navigator.clipboard.writeText(location.href);this.textContent='Link copiado. Na versão final, este é o link de marcação do cliente.'">Copiar o link de marcação do cliente</button><button type="button" class="sec" onclick="st.vol=null;go(20)">Sair</button>`}
+ if(st.step===22){const v=vol();h=`<h1>Pedir sala</h1><div class="note"><b>${fdv(st.vday)} às ${st.vslot}</b><p>${v.n} · ${v.esp} · ${v.sala}</p></div><form onsubmit="vsend(event)">${inp('vtut','Nome do tutor')}${inp('vtel','Telefone do tutor','tel')}${inp('vpet','Nome do pet')}${sel('vesp','Espécie',['Cão','Gato','Outra'])}${inp('vraca','Raça')}${inp('vpeso','Peso aproximado (kg)','number',true,'min="0" step="0.1" inputmode="decimal"')}${sel('vtemp','Temperamento',['Dócil','Muito medroso','Arisco','Reativo ou não gosta de outros animais'])}${inp('vmot','Motivo do atendimento','text',false)}<div class="note"><p>Informe só o necessário. O tutor precisa estar ciente de que a clínica vai usar esses dados para agendar o atendimento.</p></div><p class="err" id="err" role="alert"></p><button class="pri">Enviar pedido à clínica</button></form><button type="button" class="sec" onclick="go(21)">Voltar</button>`}
+ if(st.step===23)h=`<h1>Pedido enviado</h1><p>A clínica vai conferir e confirmar o horário. Na versão final, você recebe a confirmação e o horário fica reservado para o seu paciente. <b>Nesta demonstração, nada foi enviado nem salvo.</b></p><button class="pri" onclick="go(21)">Voltar aos meus horários</button>`;
+ app.innerHTML=h+`<p class="mut" style="margin-top:24px">Dúvidas? <a href="https://wa.me/${FONE}" target="_blank" rel="noopener">Fale com a clínica pelo WhatsApp: ${FONEF}</a></p>`}
+const PER=['Manhã','Tarde (até 17h30)','Qualquer horário'];
+function reqForm(){let h='<h1>Quando você pode?</h1><p class="mut">Este atendimento tem agenda própria. Informe de 1 a 4 opções de dia e período, dentro do horário de atendimento da clínica (último horário às 17h30). A clínica verifica com o profissional e confirma com você.</p><form onsubmit="reqSubmit(event)">';
+ if(has('volante'))h+=sel('especialidade','Qual especialidade?',['Dermatologia','Oftalmologia','Nutrologia','Endocrinologia','Ortopedia','Outra (descreva abaixo)'])+inp('espOutra','Se for outra, qual?','text',false);
+ if(has('us'))h+='<h2>Qual ultrassom?</h2>'+['Abdômen','Tórax','Ocular','Cervical','Músculo esquelético','Outro'].map(x=>`<label class="chk"><input type="checkbox" name="us" value="${x}" ${(st.us||[]).includes(x)?'checked':''}> ${x}</label>`).join('')+inp('usOutro','Se for outro, qual?','text',false);
+ h+='<h2>Suas disponibilidades</h2>'+[0,1,2,3].map(i=>`<label>Opção ${i+1}<input type="date" name="d${i}" min="${iso(new Date())}" value="${esc(st.f['d'+i])}"></label><select name="p${i}" aria-label="Período da opção ${i+1}">${PER.map(x=>`<option ${st.f['p'+i]===x?'selected':''}>${x}</option>`).join('')}</select>`).join('')+`<label class="chk"><input type="checkbox" name="qualquer" ${st.f.qualquer?'checked':''}> Qualquer dia e horário dentro do atendimento da clínica</label><p class="err" id="err" role="alert"></p><button class="pri">Continuar</button></form><button type="button" class="sec" onclick="go(3)">Voltar</button>`;
+ return h}
+function reqSubmit(e){e.preventDefault();const fd=new FormData(e.target);st.us=fd.getAll('us');st.f.qualquer='';save(e.target);const m=document.getElementById('err');
+ if(has('us')&&!st.us.length)return m.textContent='Escolha o tipo de ultrassom.';
+ if(has('us')&&st.us.includes('Outro')&&!st.f.usOutro)return m.textContent='Informe qual é o outro ultrassom.';
+ if(has('volante')&&st.f.especialidade.startsWith('Outra')&&!st.f.espOutra)return m.textContent='Informe a especialidade.';
+ const ds=[0,1,2,3].filter(i=>st.f['d'+i]);
+ if(!st.f.qualquer&&!ds.length)return m.textContent='Informe pelo menos uma opção de dia ou marque “qualquer dia e horário”.';
+ for(const i of ds)if(new Date(st.f['d'+i]+'T00:00').getDay()===0)return m.textContent='A clínica não atende aos domingos. Troque a opção '+(i+1)+'.';
+ st.date=st.time='req';go(5)}
+function reqResumo(){const f=st.f,ds=[0,1,2,3].filter(i=>f['d'+i]);
+ return '<p><b>Disponibilidades:</b><br>'+(f.qualquer?'Qualquer dia e horário dentro do atendimento da clínica':ds.map(i=>fmt(f['d'+i])+' · '+esc(f['p'+i])).join('<br>'))+'</p>'+(has('volante')?'<p><b>Especialidade:</b> '+esc(f.especialidade.startsWith('Outra')?f.espOutra:f.especialidade)+'</p>':'')+(has('us')?'<p><b>Ultrassom:</b> '+(st.us||[]).map(x=>esc(x==='Outro'?f.usOutro:x)).join(', ')+'</p>':'')}
+function tipo(v){const m={img:'Ultrassom é agendado conforme a disponibilidade. A clínica confirmará o horário.',rx:'Raio-X é agendado conforme a disponibilidade. A clínica confirmará o horário.',nao:'No momento não realizamos tomografia.',av:'Não realizamos endoscopia apenas por encaminhamento. É preciso passar antes por avaliação com os nossos veterinários.'};
+ document.getElementById('aviso').innerHTML=m[v]?'<div class="note">'+m[v]+'</div>':'';const ok=v!==''&&v!=='nao'&&v!=='av',box=document.getElementById('resto');box.hidden=!ok;box.querySelectorAll('input,button').forEach(e=>e.disabled=!ok)}
+function shrink(file,max=480){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.7))};im.onerror=no;im.src=u})}
+const strs=o=>Object.fromEntries(Object.entries(o).filter(([k,v])=>typeof v==='string'));
+async function confirmar(btn){const err=document.getElementById('cerr');err.textContent='';btn.disabled=true;btn.textContent='Enviando...';
+ try{if(!window.FB)throw {code:'offline'};const f=st.f,pacs=[];
+  for(const i of todos()){const k=sf(i);let foto='';try{if(st.ph&&st.ph[i]instanceof Blob)foto=await shrink(st.ph[i])}catch(e){}
+   pacs.push({nome:f['pet'+k]||'',especie:f['especie'+k]||'',raca:f['raca'+k]||'',peso:f['peso'+k]||'',temp:f['temp'+k]||'',nasc:f['nasc'+k]||'',idade:f['idade'+k]||'',un:f['un'+k]||'',foto})}
+  const req=isReq(),room=roomOf(),res=req?[]:blockIds(st.date,st.time,dur()||30).map(id=>({id,dia:st.date,sala:room}));
+  const ped={origem:'link_cliente',status:'pendente',plano:st.plan,servicos:[...st.sel],
+   tutor:{nome:f.tutor||'',cpf:f.cpf||'',tel:f.tel||'',email:f.email||'',end:f.end||'',prof:f.prof||'',origem:f.origem||''},pacientes:pacs,
+   horario:req?null:{data:st.date,inicio:st.time,duracao:dur()||30,sala:room},
+   pedidoDeSala:req?{opcoes:st.us||[],qualquer:f.qualquer||'',formulario:strs(f)}:null,
+   retorno:f.ant?{anterior:f.ant,modo:f.modo||''}:null,
+   aceiteLGPD:{aceito:true,em:new Date().toISOString(),versao:'1'}};
+  await window.FB.saveBooking(ped,res);go(6)}
+ catch(e){btn.disabled=false;btn.textContent='Confirmar agendamento';
+  if(e&&e.code==='permission-denied'){err.textContent='Esse horário acabou de ser ocupado por outra pessoa. Toque em Voltar e escolha outro horário.';st.time='';if(window.FB)window.FB.loadTaken().then(t=>{st.taken=t}).catch(()=>{})}
+  else err.textContent='Não conseguimos enviar agora. Verifique a internet e tente de novo, ou fale com a clínica pelo WhatsApp '+FONEF+'.'}}
+async function exame(e){e.preventDefault();const fd=new FormData(e.target),d=fd.get('xdata'),m=document.getElementById('err');
+ if(plus(d,30)<iso(new Date()))return m.textContent='Este pedido tem mais de 30 dias. Peça um novo ao veterinário.';
+ try{if(!window.FB)throw {};const o={};fd.forEach((v,k)=>{if(typeof v==='string')o[k]=v.trim()});
+  await window.FB.saveExame({origem:'link_cliente',tipo:'exame_externo',status:'pendente',criadoPor:'',dados:o,aceiteLGPD:{aceito:true,em:new Date().toISOString(),versao:'1'}});go(8)}
+ catch(x){m.textContent='Não conseguimos enviar agora. Tente de novo ou fale com a clínica pelo WhatsApp '+FONEF+'.'}}
+render();
+</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getFirestore,collection,doc,writeBatch,serverTimestamp,query,where,getDocs} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import {firebaseConfig} from './firebase-config.js';
+const db=getFirestore(initializeApp(firebaseConfig));
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+window.FB={
+ async loadTaken(){const s=await getDocs(query(collection(db,'reservas'),where('dia','>=',hoje())));const t=new Set();s.forEach(d=>t.add(d.id));return t},
+ async saveBooking(pedido,reservas){const ref=doc(collection(db,'pedidos')),b=writeBatch(db);
+  b.set(ref,{...pedido,criadoEm:serverTimestamp()});
+  reservas.forEach(r=>b.set(doc(db,'reservas',r.id),{pedidoId:ref.id,criadoEm:serverTimestamp(),dia:r.dia,sala:r.sala}));
+  await b.commit();return ref.id},
+ async saveExame(p){const b=writeBatch(db);b.set(doc(collection(db,'pedidos')),{...p,plano:p.dados.xplano||'',servicos:['exame_externo'],tutor:{},pacientes:[{nome:''}],criadoEm:serverTimestamp()});await b.commit()}
+};
+</script>
+</body>
+</html>
