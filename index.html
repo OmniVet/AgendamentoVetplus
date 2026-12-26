@@ -281,7 +281,7 @@ async function confirmar(btn){const err=document.getElementById('cerr');err.text
   for(const i of todos()){const k=sf(i);let foto='';try{if(st.ph&&st.ph[i]instanceof Blob)foto=await shrink(st.ph[i])}catch(e){}
    pacs.push({petId:(st.mode==='cli'&&(st.slotIds||[])[i]&&st.slotIds[i]!=='0')?st.slotIds[i]:'',novo:st.mode==='cli'&&(st.slotIds||[])[i]==='0',nome:f['pet'+k]||'',especie:f['especie'+k]||'',raca:f['raca'+k]||'',peso:f['peso'+k]||'',temp:f['temp'+k]||'',nasc:f['nasc'+k]||'',idade:f['idade'+k]||'',un:f['un'+k]||'',foto})}
   const req=isReq(),room=roomOf(),res=req?[]:blockIds(st.date,st.time,dur()||30).map(id=>({id,dia:st.date,sala:room}));
-  const ped={clienteExistenteId:(st.cli&&st.cli.tutorId)||'',origem:'link_cliente',status:'pendente',plano:st.plan,servicos:[...st.sel],
+  const ped={reservaIds:res.map(x=>x.id),clienteExistenteId:(st.cli&&st.cli.tutorId)||'',origem:'link_cliente',status:'pendente',plano:st.plan,servicos:[...st.sel],
    tutor:{nome:f.tutor||'',cpf:f.cpf||'',tel:f.tel||'',email:f.email||'',end:f.end||'',prof:f.prof||'',origem:f.origem||''},pacientes:pacs,
    horario:req?null:{data:st.date,inicio:st.time,duracao:dur()||30,sala:room},
    pedidoDeSala:req?{opcoes:st.us||[],qualquer:f.qualquer||'',formulario:strs(f)}:null,
